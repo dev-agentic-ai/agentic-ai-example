@@ -1,32 +1,71 @@
-from langgraph.graph import START, StateGraph
-from langgraph.prebuilt import tools_condition
+from langgraph.graph import END, START, StateGraph
 
-from ci_triage_agent.agent.nodes import agent_node, tool_node
-from ci_triage_agent.agent.state import AgentState
+from ci_triage_agent.agent.nodes import (
+    analyze_logs,
+    correlate_commits,
+    fetch_commits,
+    fetch_logs,
+    human_approval,
+    propose_fix,
+    route_after_analysis,
+    route_after_approval,
+    route_after_fetch_logs,
+    send_email,
+)
+from ci_triage_agent.agent.state import TriageState
 
 
-def build_graph():
-    """Compile the CI triage StateGraph."""
-    workflow = StateGraph(AgentState)
+def build_graph(checkpointer=None):
+    """Compile the CI triage workflow.
 
-    # Register nodes
-    workflow.add_node("agent", agent_node)
-    workflow.add_node("tools", tool_node)
+    ``human_approval`` uses ``interrupt``, which needs a checkpointer. Pass one
+    (e.g. ``MemorySaver()``) when running the graph yourself. ``langgraph dev``
+    and LangGraph Platform supply their own, so the module-level ``graph``
+    below is compiled without one.
+    """
+    workflow = StateGraph(TriageState)
 
-    # Entry point -> agent
-    workflow.add_edge(START, "agent")
+    workflow.add_node("fetch_logs", fetch_logs)
+    workflow.add_node("analyze_logs", analyze_logs)
+    workflow.add_node("fetch_commits", fetch_commits)
+    workflow.add_node("correlate_commits", correlate_commits)
+    workflow.add_node("propose_fix", propose_fix)
+    workflow.add_node("human_approval", human_approval)
+    workflow.add_node("send_email", send_email)
 
-    # If Gemini emits tool_calls -> route to "tools"; otherwise -> END
+    workflow.add_edge(START, "fetch_logs")
     workflow.add_conditional_edges(
-        "agent",
-        tools_condition,
+        "fetch_logs",
+        route_after_fetch_logs,
+        path_map={"build_failed": "analyze_logs", "nothing_to_triage": END},
     )
+    workflow.add_conditional_edges(
+        "analyze_logs",
+        route_after_analysis,
+        path_map={"low_confidence": "fetch_logs", "confident": "fetch_commits"},
+    )
+    workflow.add_edge("fetch_commits", "correlate_commits")
+    workflow.add_edge("correlate_commits", "propose_fix")
+    workflow.add_edge("propose_fix", "human_approval")
+    workflow.add_conditional_edges(
+        "human_approval",
+        route_after_approval,
+        path_map={"approved": "send_email", "rejected": END},
+    )
+    workflow.add_edge("send_email", END)
 
-    # After tools finish executing -> return outputs to "agent"
-    workflow.add_edge("tools", "agent")
-
-    return workflow.compile()
+    return workflow.compile(checkpointer=checkpointer)
 
 
-# Exported compiled graph for main.py and `langgraph dev`
+# Exported for `langgraph dev` (see langgraph.json).
 graph = build_graph()
+
+
+def export_graph_png(path: str = "graph.png") -> None:
+    """Render the graph to a PNG. Needs network access (mermaid.ink)."""
+    graph.get_graph().draw_mermaid_png(output_file_path=path)
+
+
+if __name__ == "__main__":
+    print(graph.get_graph().draw_mermaid())
+    export_graph_png()

@@ -34,24 +34,28 @@ def event_loop(state: MessagesState) -> Literal["execute_tool", "__end__" ]:
     if count_tool_call_visit> MAX_ITERATIONS:
         return END
 
-    return "execute_tool"
+    return EXECUTE_TOOL_NODE
 
 
 
 
 builder = StateGraph(MessagesState)
 
-builder.add_node("DRAFT_NODE", draft_node)
-builder.add_node("REVISE_NODE", revise_node)
-builder.add_node("execute_tool", execute_tool)
+DRAFT_NODE = "DRAFT_NODE"
+REVISE_NODE = "REVISE_NODE"
+EXECUTE_TOOL_NODE = "execute_tool"
 
-builder.set_entry_point("DRAFT_NODE")
-builder.add_edge("DRAFT_NODE", "execute_tool")
+builder.add_node(DRAFT_NODE, draft_node)
+builder.add_node(REVISE_NODE, revise_node)
+builder.add_node(EXECUTE_TOOL_NODE, execute_tool)
+
+builder.set_entry_point(DRAFT_NODE)
+builder.add_edge(DRAFT_NODE, EXECUTE_TOOL_NODE)
 
 
-builder.add_edge("execute_tool","REVISE_NODE")
+builder.add_edge(EXECUTE_TOOL_NODE,REVISE_NODE)
 
-builder.add_conditional_edges("REVISE_NODE", event_loop, path_map={"execute_tool", END})
+builder.add_conditional_edges(REVISE_NODE, event_loop, path_map={EXECUTE_TOOL_NODE, END})
 
 
 

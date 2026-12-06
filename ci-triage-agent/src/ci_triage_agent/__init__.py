@@ -1,10 +1,3 @@
+"""CI triage agent: Jenkins failure -> root cause -> reviewed RCA email."""
 
-
-
-
-def main() -> None:
-    print("Hello from ci-triage-agent!")
-
-
-if __name__=="__main__":
-    main();
+__version__ = "0.1.0"

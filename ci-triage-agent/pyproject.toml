@@ -1,7 +1,7 @@
 [project]
 name = "ci-triage-agent"
 version = "0.1.0"
-description = "Add your description here"
+description = "LangGraph CI triage agent: Jenkins failure to root cause to reviewed RCA email"
 readme = "README.md"
 authors = [
     { name = "birudeogarande", email = "birudeogarande@gmaill.com" }
@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.scripts]
-ci-triage-agent = "ci_triage_agent:main"
+ci-triage-agent = "ci_triage_agent.main:main"
 
 [build-system]
 requires = ["uv_build>=0.13.8,<0.14.0"]
@@ -32,3 +32,6 @@ dev = [
     "isort>=9.0.2",
     "pytest>=9.2.0",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

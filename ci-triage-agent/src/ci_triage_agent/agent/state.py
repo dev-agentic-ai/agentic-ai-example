@@ -1,12 +1,33 @@
-from typing import Optional
-
-from langgraph.graph import MessagesState
+from typing import Any, Optional, TypedDict
 
 
-class AgentState(MessagesState):
-    """Shared graph state for the CI triage workflow."""
+class TriageState(TypedDict, total=False):
+    """State shared by every node of the triage graph.
 
-    job_name: Optional[str]
+    LLM outputs (``analysis``, ``correlation``, ``fix``) are stored as plain
+    dicts (``model_dump()``), so checkpoints serialize cleanly with any
+    checkpointer. Validate them back with the models in ``schema_type.py``.
+    """
+
+    # --- inputs ---
+    job_name: str
     build_number: Optional[int]
     repo_name: Optional[str]
     recipient_email: Optional[str]
+
+    # --- fetch_logs ---
+    build_status: str
+    build_url: str
+    raw_log: str
+    log_truncated: bool
+    log_attempts: int
+
+    # --- analyze_logs / fetch_commits / correlate_commits / propose_fix ---
+    analysis: dict[str, Any]
+    commits: list[dict[str, Any]]
+    correlation: dict[str, Any]
+    fix: dict[str, Any]
+
+    # --- human_approval / send_email ---
+    approved: bool
+    email_sent: bool
