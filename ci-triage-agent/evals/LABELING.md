@@ -13,7 +13,7 @@ read its diff, and label from that. Don't label from the log alone.
 | Field | What to write |
 |---|---|
 | `failure_class` | One class from the table below. Label the root cause, not follow-on errors like `BUILD FAILURE`. |
-| `key_error_contains` | Short exact substring from `build.log` that identifies the error. No timestamps, line numbers or file paths. |
+| `key_error_contains` | Short exact substring from `build.log` that identifies the error. No timestamps, line numbers or file paths. If several log lines are equally valid key errors, give a list; matching any one counts as correct. |
 | `culprit_sha` | Short SHA of the commit that **introduced** the bug. `null` if no commit is to blame. |
 | `fix_sha` | Short SHA of the commit that fixed this error. `null` if none (infra, or never fixed). |
 | `fix_files` | Files in `fix_sha` that fix **this** error. Leave out unrelated files in the same commit. |

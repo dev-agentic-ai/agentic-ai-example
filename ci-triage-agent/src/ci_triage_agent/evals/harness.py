@@ -121,6 +121,7 @@ class CaseResult:
     case_id: str
     failure_class: str
     should_abstain: bool
+    attempt: int = 1  # 1..N when running with --repeat
     # model outputs
     category: Optional[str] = None
     key_error_line: Optional[str] = None
@@ -174,7 +175,7 @@ def score_case(case: EvalCase, state: dict[str, Any], raw_culprit_sha: Optional[
     # analyze_logs
     if analysis:
         r.category_ok = r.category == exp.expected_category
-        r.key_error_ok = _norm(exp.key_error_contains) in _norm(r.key_error_line)
+        r.key_error_ok = exp.key_error_matches(r.key_error_line)
 
     # correlate_commits
     if correlation:
@@ -240,30 +241,85 @@ def run_case(case: EvalCase) -> CaseResult:
     return result
 
 
-def run_eval(cases: list[EvalCase], progress: bool = True) -> list[CaseResult]:
-    results = []
-    for i, case in enumerate(cases, 1):
-        if progress:
-            print(f"[{i}/{len(cases)}] {case.case_id} ...", flush=True)
-        results.append(run_case(case))
+def run_eval(cases: list[EvalCase], repeat: int = 1, progress: bool = True) -> list[CaseResult]:
+    """Run every case ``repeat`` times. Each attempt is an independent graph run."""
+    repeat = max(1, repeat)
+    results, total, i = [], len(cases) * repeat, 0
+    for case in cases:
+        for attempt in range(1, repeat + 1):
+            i += 1
+            if progress:
+                suffix = f" (attempt {attempt}/{repeat})" if repeat > 1 else ""
+                print(f"[{i}/{total}] {case.case_id}{suffix} ...", flush=True)
+            result = run_case(case)
+            result.attempt = attempt
+            results.append(result)
     return results
 
 
 # --------------------------------------------------------------------------
 # Summary and report
 # --------------------------------------------------------------------------
+CHECKS = ("category_ok", "key_error_ok", "culprit_ok", "abstain_ok", "fix_files_hit")
+
+
 def _rate(values: list[Optional[bool]]) -> tuple[int, int]:
     scored = [v for v in values if v is not None]
     return sum(scored), len(scored)
 
 
+def _by_case(results: list[CaseResult]) -> dict[str, list[CaseResult]]:
+    grouped: dict[str, list[CaseResult]] = {}
+    for r in results:
+        grouped.setdefault(r.case_id, []).append(r)
+    return grouped
+
+
+def _counts(values: list[Optional[str]]) -> str:
+    """'infra ×2, test_failure ×1' (or just 'infra' when all agree)."""
+    tally: dict[str, int] = {}
+    for v in values:
+        tally[str(v)] = tally.get(str(v), 0) + 1
+    if len(tally) == 1:
+        return next(iter(tally))
+    return ", ".join(f"{k} ×{n}" for k, n in sorted(tally.items(), key=lambda kv: -kv[1]))
+
+
+def unstable_cases(results: list[CaseResult]) -> dict[str, list[str]]:
+    """Cases whose attempts disagreed, with what flipped. Empty with one attempt per case."""
+    out: dict[str, list[str]] = {}
+    for case_id, runs in _by_case(results).items():
+        if len(runs) < 2:
+            continue
+        flips = []
+        for attr, label in (("category", "category"), ("culprit_sha", "culprit")):
+            values = [(getattr(r, attr) or "null")[:7] if attr == "culprit_sha" else getattr(r, attr) for r in runs]
+            if len(set(values)) > 1:
+                flips.append(f"{label}: {_counts(values)}")
+        for attr in ("key_error_ok", "fix_files_hit"):
+            values = [getattr(r, attr) for r in runs if getattr(r, attr) is not None]
+            if len(set(values)) > 1:
+                ok, n = _rate(values)
+                flips.append(f"{attr.replace('_ok', '').replace('_hit', '')}: {ok}/{n}")
+        if any(r.error for r in runs) and not all(r.error for r in runs):
+            flips.append("crashed on some attempts")
+        if flips:
+            out[case_id] = flips
+    return out
+
+
 def summarize(results: list[CaseResult]) -> dict[str, Any]:
+    """Scores pooled over every attempt, e.g. 7 cases × 3 runs = 21 culprit checks."""
+
     def metric(attr):
         ok, n = _rate([getattr(r, attr) for r in results])
         return {"ok": ok, "n": n, "pct": round(100 * ok / n, 1) if n else None}
 
+    grouped = _by_case(results)
     return {
-        "cases": len(results),
+        "cases": len(grouped),
+        "runs": len(results),
+        "repeat": max((r.attempt for r in results), default=1),
         "errors": sum(1 for r in results if r.error),
         "hallucinated_shas": sum(1 for r in results if r.hallucinated_sha),
         "category": metric("category_ok"),
@@ -271,16 +327,28 @@ def summarize(results: list[CaseResult]) -> dict[str, Any]:
         "culprit": metric("culprit_ok"),
         "abstain": metric("abstain_ok"),
         "fix_files": metric("fix_files_hit"),
+        "unstable_cases": sorted(unstable_cases(results)),
         "avg_seconds": round(sum(r.seconds for r in results) / len(results), 1) if results else 0,
     }
 
 
-def _mark(v: Optional[bool]) -> str:
-    return "—" if v is None else ("✅" if v else "❌")
+def _cell(values: list[Optional[bool]]) -> str:
+    """One attempt: ✅/❌. Several: '3/3 ✅', '2/3 ⚠️', '0/3 ❌'. Not applicable: —."""
+    ok, n = _rate(values)
+    if n == 0:
+        return "—"
+    if n == 1:
+        return "✅" if ok else "❌"
+    icon = "✅" if ok == n else ("❌" if ok == 0 else "⚠️")
+    return f"{ok}/{n} {icon}"
 
 
 def _fmt_metric(m: dict) -> str:
     return f"{m['ok']}/{m['n']} ({m['pct']}%)" if m["n"] else "n/a"
+
+
+def _failed(r: CaseResult) -> bool:
+    return bool(r.error or r.hallucinated_sha or any(getattr(r, c) is False for c in CHECKS))
 
 
 def write_report(results: list[CaseResult], out_dir: str | Path, models_used: dict[str, str]) -> Path:
@@ -288,12 +356,17 @@ def write_report(results: list[CaseResult], out_dir: str | Path, models_used: di
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     summary = summarize(results)
+    repeat = summary["repeat"]
     stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    runs_note = f"{summary['cases']} cases × {repeat} runs = {summary['runs']} runs; scores pooled over all runs" \
+        if repeat > 1 else f"{summary['cases']} cases, 1 run each"
 
     lines = [
         f"# Eval results — {stamp}",
         "",
         "Models: " + ", ".join(f"{k}=`{v}`" for k, v in models_used.items()),
+        "",
+        runs_note,
         "",
         "| Metric | Score |",
         "|---|---|",
@@ -304,29 +377,54 @@ def write_report(results: list[CaseResult], out_dir: str | Path, models_used: di
         f"| Fix names a real fix file (propose_fix) | {_fmt_metric(summary['fix_files'])} |",
         f"| **Hallucinated SHAs** (must be 0) | **{summary['hallucinated_shas']}** |",
         f"| Crashed runs | {summary['errors']} |",
-        f"| Avg seconds per case | {summary['avg_seconds']} |",
+    ]
+    if repeat > 1:
+        lines.append(f"| Unstable cases | {len(summary['unstable_cases'])} of {summary['cases']} |")
+    lines += [
+        f"| Avg seconds per run | {summary['avg_seconds']} |",
         "",
         "| Case | Class | Category (exp → got) | Key err | Culprit (exp → got) | Abstain | Fix file | Log fetches |",
         "|---|---|---|---|---|---|---|---|",
     ]
-    for r in results:
-        got_sha = (r.culprit_sha or "null")[:7]
-        if r.hallucinated_sha:
-            got_sha += f" (raw {r.raw_culprit_sha[:10]}, hallucinated)"
+    for case_id, runs in _by_case(results).items():
+        first = runs[0]
+        categories = _counts([r.category or "—" for r in runs])
+        culprits = []
+        for r in runs:
+            sha = (r.culprit_sha or "null")[:7]
+            if r.hallucinated_sha:
+                sha = f"{(r.raw_culprit_sha or '')[:10]} (hallucinated)"
+            culprits.append(sha)
+        fetches = _counts([str(r.log_fetches) for r in runs])
         lines.append(
-            f"| {r.case_id} | {r.failure_class} | {r.expected_category} → {r.category or '—'} {_mark(r.category_ok)} "
-            f"| {_mark(r.key_error_ok)} | {r.expected_culprit or 'null'} → {got_sha} {_mark(r.culprit_ok)} "
-            f"| {_mark(r.abstain_ok)} | {_mark(r.fix_files_hit)} | {r.log_fetches} |"
+            f"| {case_id} | {first.failure_class} "
+            f"| {first.expected_category} → {categories} {_cell([r.category_ok for r in runs])} "
+            f"| {_cell([r.key_error_ok for r in runs])} "
+            f"| {first.expected_culprit or 'null'} → {_counts(culprits)} {_cell([r.culprit_ok for r in runs])} "
+            f"| {_cell([r.abstain_ok for r in runs])} | {_cell([r.fix_files_hit for r in runs])} | {fetches} |"
         )
 
-    lines += ["", "## Details", ""]
-    for r in results:
-        lines += [f"### {r.case_id}", ""]
+    unstable = unstable_cases(results)
+    if repeat > 1:
+        lines += ["", "## Unstable cases", ""]
+        if unstable:
+            lines += [f"- **{cid}**: " + "; ".join(flips) for cid, flips in unstable.items()]
+        else:
+            lines.append("None: every case gave the same answer on every run.")
+
+    # One run: show every case. Repeats: only failed attempts, to keep the report readable.
+    detail_runs = results if repeat == 1 else [r for r in results if _failed(r)]
+    lines += ["", "## Details" + (" (failed attempts only)" if repeat > 1 else ""), ""]
+    if not detail_runs:
+        lines.append("No failed attempts.")
+    for r in detail_runs:
+        title = f"### {r.case_id}" + (f" — attempt {r.attempt}" if repeat > 1 else "")
+        lines += [title, ""]
         if r.error:
             lines += [f"**Error:** `{r.error}`", ""]
         lines += [
+            f"- Category: {r.category} · culprit: {(r.culprit_sha or 'null')[:7]} · confidence: {r.confidence}",
             f"- Key error line: `{(r.key_error_line or '')[:200]}`",
-            f"- Confidence: {r.confidence}",
             f"- Correlation reasoning: {(r.correlation_reasoning or '')[:400]}",
             f"- Root cause: {(r.root_cause or '')[:400]}",
             "",
@@ -335,7 +433,7 @@ def write_report(results: list[CaseResult], out_dir: str | Path, models_used: di
     md_path = out_dir / "latest.md"
     md_path.write_text("\n".join(lines), encoding="utf-8")
     (out_dir / f"run_{stamp}.json").write_text(
-        json.dumps({"timestamp": stamp, "models": models_used, "summary": summary,
+        json.dumps({"timestamp": stamp, "models": models_used, "repeat": repeat, "summary": summary,
                     "cases": [asdict(r) for r in results]}, indent=2),
         encoding="utf-8",
     )

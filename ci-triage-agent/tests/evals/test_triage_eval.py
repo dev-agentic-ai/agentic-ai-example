@@ -1,6 +1,7 @@
 """Full eval run against the real LLMs. Skipped unless RUN_EVALS=1.
 
     RUN_EVALS=1 uv run pytest tests/evals -s
+    RUN_EVALS=1 RUN_EVALS_REPEAT=3 uv run pytest tests/evals -s   # each case 3 times
 
 Runs every reviewed case once, writes evals/results/latest.md, and enforces the
 hard gates. Accuracy scores are reported, not asserted, until a baseline exists.
@@ -27,7 +28,7 @@ def eval_run():
     if not cases:
         pytest.skip("no reviewed eval cases")
     s = get_settings()
-    results = run_eval(cases)
+    results = run_eval(cases, repeat=int(os.environ.get("RUN_EVALS_REPEAT", "1")))
     report = write_report(results, ROOT / "evals" / "results",
                           {"analyze": s.analyze_model, "correlate": s.correlate_model, "fix": s.fix_model})
     print(f"\nEval report: {report}")

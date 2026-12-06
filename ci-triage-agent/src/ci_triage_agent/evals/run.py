@@ -3,8 +3,9 @@
     uv run python -m ci_triage_agent.evals.run                  # all reviewed cases
     uv run python -m ci_triage_agent.evals.run --case build_16  # one case
     uv run python -m ci_triage_agent.evals.run --include-unreviewed
+    uv run python -m ci_triage_agent.evals.run --repeat 3       # run each case 3 times
 
-Calls the real LLMs configured in .env (a few cents per case). Writes
+Calls the real LLMs configured in .env (a few cents per case per run). Writes
 evals/results/latest.md and a timestamped JSON. Exits 1 if any run crashed or
 any SHA was hallucinated.
 """
@@ -23,6 +24,8 @@ def main(argv=None) -> int:
     ap.add_argument("--cases", default="evals/cases", help="cases folder (default evals/cases)")
     ap.add_argument("--case", action="append", help="run only this case id (repeatable)")
     ap.add_argument("--include-unreviewed", action="store_true", help="also run cases with reviewed: false")
+    ap.add_argument("--repeat", type=int, default=1,
+                    help="run each case N times to measure run-to-run variance (default 1)")
     ap.add_argument("--out", default="evals/results", help="report folder (default evals/results)")
     args = ap.parse_args(argv)
 
@@ -37,9 +40,12 @@ def main(argv=None) -> int:
 
     s = get_settings()
     models_used = {"analyze": s.analyze_model, "correlate": s.correlate_model, "fix": s.fix_model}
-    print(f"Running {len(cases)} case(s) with {models_used}\n")
+    if args.repeat < 1:
+        print("--repeat must be at least 1")
+        return 1
+    print(f"Running {len(cases)} case(s) x {args.repeat} with {models_used}\n")
 
-    results = run_eval(cases)
+    results = run_eval(cases, repeat=args.repeat)
     report = write_report(results, args.out, models_used)
     summary = summarize(results)
 
@@ -52,6 +58,9 @@ def main(argv=None) -> int:
         f"abstain {fmt('abstain')} · fix file {fmt('fix_files')} · "
         f"hallucinated SHAs {summary['hallucinated_shas']} · crashes {summary['errors']}"
     )
+    if summary["repeat"] > 1:
+        unstable = summary["unstable_cases"]
+        print(f"Unstable cases: {', '.join(unstable) if unstable else 'none'}")
     print(f"Report: {report}")
     return 1 if summary["errors"] or summary["hallucinated_shas"] else 0
 

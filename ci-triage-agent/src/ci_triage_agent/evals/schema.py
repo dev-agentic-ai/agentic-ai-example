@@ -58,13 +58,36 @@ class ExpectedResult(BaseModel):
     model_config = ConfigDict(extra="forbid")  # a typo'd field name is an error, not ignored
 
     failure_class: FailureClass
-    key_error_contains: str = Field(min_length=3, description="Exact substring of build.log")
+    key_error_contains: list[str] = Field(
+        min_length=1,
+        description="Exact substring(s) of build.log. A string or a list; the model's key error "
+        "line counts as correct if it contains any one of them.",
+    )
     culprit_sha: Optional[str] = Field(default=None, pattern=SHA_PATTERN)
     fix_sha: Optional[str] = Field(default=None, pattern=SHA_PATTERN)
     fix_files: list[str] = Field(default_factory=list)
     should_abstain: bool
     reviewed: bool = False
     notes: str = ""
+
+    @field_validator("key_error_contains", mode="before")
+    @classmethod
+    def _key_errors_as_list(cls, v):
+        return [v] if isinstance(v, str) else v
+
+    @field_validator("key_error_contains")
+    @classmethod
+    def _key_errors_not_trivial(cls, v: list[str]) -> list[str]:
+        short = [k for k in v if len(k.strip()) < 3]
+        if short:
+            raise ValueError(f"each key error must be at least 3 characters: {short}")
+        return v
+
+    def key_error_matches(self, line: Optional[str]) -> bool:
+        """True if the model's key error line contains any accepted substring
+        (case and whitespace are ignored)."""
+        got = " ".join((line or "").lower().split())
+        return any(" ".join(k.lower().split()) in got for k in self.key_error_contains)
 
     @field_validator("culprit_sha", "fix_sha", mode="before")
     @classmethod
@@ -151,8 +174,9 @@ def load_case(case_dir: str | Path) -> EvalCase:
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
 
     # Cross-checks: labels must point at things that exist in this case's fixtures.
-    if expected.key_error_contains not in log:
-        problems.append(f"key_error_contains not found in build.log: {expected.key_error_contains!r}")
+    for key in expected.key_error_contains:
+        if key not in log:
+            problems.append(f"key_error_contains not found in build.log: {key!r}")
     if expected.culprit_sha and not any(c.get("sha", "").startswith(expected.culprit_sha) for c in commits):
         problems.append(f"culprit_sha {expected.culprit_sha} is not in commits.json")
     if problems:

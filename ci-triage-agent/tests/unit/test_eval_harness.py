@@ -2,7 +2,14 @@
 
 import pytest
 
-from ci_triage_agent.evals.harness import FakeGitHub, FakeJenkins, score_case, summarize
+from ci_triage_agent.evals.harness import (
+    FakeGitHub,
+    FakeJenkins,
+    score_case,
+    summarize,
+    unstable_cases,
+    write_report,
+)
 from ci_triage_agent.evals.schema import EvalCase, ExpectedResult
 
 CULPRIT = "1877329" + "a" * 33
@@ -125,3 +132,56 @@ def test_summarize_counts_only_applicable_scores():
 @pytest.mark.parametrize("key_line", ["  [ERROR]   CANNOT   find symbol ", "cannot find symbol: method x"])
 def test_key_error_match_ignores_case_and_spacing(key_line):
     assert score_case(make_case(), state(key_line=key_line), CULPRIT).key_error_ok
+
+
+# ---------- repeats ----------
+
+def attempts(*states, case=None):
+    case = case or make_case()
+    out = []
+    for i, (st, raw) in enumerate(states, 1):
+        r = score_case(case, st, raw)
+        r.attempt = i
+        out.append(r)
+    return out
+
+
+def test_repeat_scores_are_pooled_over_attempts():
+    results = attempts((state(), CULPRIT), (state(culprit=OTHER), OTHER), (state(), CULPRIT))
+    s = summarize(results)
+    assert s["cases"] == 1 and s["runs"] == 3 and s["repeat"] == 3
+    assert s["culprit"] == {"ok": 2, "n": 3, "pct": 66.7}
+
+
+def test_unstable_case_reports_what_flipped():
+    results = attempts((state(), CULPRIT), (state(category="infra", culprit=OTHER), OTHER))
+    flips = unstable_cases(results)["case_x"]
+    assert any(f.startswith("category:") and "code_bug" in f and "infra" in f for f in flips)
+    assert any(f.startswith("culprit:") for f in flips)
+    assert summarize(results)["unstable_cases"] == ["case_x"]
+
+
+def test_stable_case_is_not_flagged():
+    results = attempts((state(), CULPRIT), (state(), CULPRIT), (state(), CULPRIT))
+    assert unstable_cases(results) == {}
+
+
+def test_single_attempt_is_never_unstable():
+    assert unstable_cases(attempts((state(), CULPRIT))) == {}
+
+
+def test_report_shows_fractions_and_unstable_section(tmp_path):
+    results = attempts((state(), CULPRIT), (state(culprit=OTHER), OTHER), (state(), CULPRIT))
+    text = write_report(results, tmp_path, {"analyze": "m"}).read_text()
+    assert "1 cases × 3 runs = 3 runs" in text
+    assert "2/3 ⚠️" in text
+    assert "## Unstable cases" in text and "**case_x**" in text
+    assert "attempt 2" in text and "attempt 1" not in text  # details for failed attempts only
+    assert list(tmp_path.glob("run_*.json"))
+
+
+def test_report_single_run_keeps_simple_marks(tmp_path):
+    text = write_report(attempts((state(), CULPRIT)), tmp_path, {"analyze": "m"}).read_text()
+    case_row = next(line for line in text.splitlines() if line.startswith("| case_x"))
+    assert "✅" in case_row and "/1" not in case_row
+    assert "## Unstable cases" not in text

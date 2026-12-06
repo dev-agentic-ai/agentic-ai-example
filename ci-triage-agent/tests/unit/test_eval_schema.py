@@ -141,3 +141,34 @@ REAL_CASES = sorted(p for p in CASES_DIR.iterdir() if p.is_dir()) if CASES_DIR.i
 @pytest.mark.parametrize("case_dir", REAL_CASES, ids=lambda p: p.name)
 def test_real_case_is_valid(case_dir):
     load_case(case_dir)
+
+
+# ---------- key_error_contains as a list ----------
+
+def test_key_error_string_becomes_list():
+    assert make().key_error_contains == ["cannot find symbol"]
+
+
+def test_key_error_list_matches_any():
+    e = make(key_error_contains=["shouldReturnExpectedResponse", "expected: <SUCCESS> but was: <FAILURE>"])
+    assert e.key_error_matches("[ERROR] Tests: expected: <SUCCESS>   but was: <FAILURE>")
+    assert e.key_error_matches("StudentAppApplicationTests.SHOULDRETURNEXPECTEDRESPONSE failed")
+    assert not e.key_error_matches("BUILD FAILURE")
+    assert not e.key_error_matches(None)
+
+
+def test_key_error_empty_list_is_rejected():
+    with pytest.raises(ValidationError):
+        make(key_error_contains=[])
+
+
+def test_key_error_too_short_is_rejected():
+    with pytest.raises(ValidationError, match="at least 3"):
+        make(key_error_contains=["ok", "cannot find symbol"])
+
+
+def test_every_key_error_alternative_must_be_in_log(tmp_path):
+    yaml_text = GOOD_YAML.replace('key_error_contains: "cannot find symbol"',
+                                  'key_error_contains: ["cannot find symbol", "not in this log"]')
+    with pytest.raises(CaseError, match="not in this log"):
+        load_case(write_case(tmp_path, yaml_text))
