@@ -1,0 +1,9 @@
+failure_class: test_failure
+key_error_contains: "JSON path \"$.name\" expected:<Birudeo> but was:<John>"
+culprit_sha: "162a90a"
+fix_sha: "1a9af10"
+fix_files: 
+  - src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java
+should_abstain: false
+reviewed: true   # drafted from commit diffs; set true after you check it
+notes: "162a90a fixed the import but also changed the expected name from John to Birudeo, breaking getById. 1a9af10 fixed the assertion (and introduced build_18's pom.xml break)."

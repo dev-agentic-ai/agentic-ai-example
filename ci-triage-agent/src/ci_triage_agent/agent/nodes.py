@@ -33,6 +33,8 @@ COMMITS_TO_FETCH = 10
 FAILED_STATUSES = {"FAILURE", "UNSTABLE"}
 APPROVE_WORDS = {"approve", "approved", "yes", "y"}
 
+NO_CULPRIT_CATEGORIES = {"infra", "flaky"}
+
 
 # --------------------------------------------------------------------------
 # Code nodes
@@ -102,6 +104,16 @@ def _resolve_sha(returned: Optional[str], commits: list[dict]) -> Optional[str]:
 
 def correlate_commits(state: TriageState) -> dict:
     commits = state.get("commits", [])
+    category = state["analysis"]["category"]
+
+    if category in NO_CULPRIT_CATEGORIES:
+        skipped = Correlation(
+            culprit_sha=None,
+            reasoning=f"Failure classified as '{category}', which isn't caused by a code change; no commit blamed.",
+            confidence=1.0,
+        )
+        return {"correlation": skipped.model_dump()}
+    
     if not commits:
         none_found = Correlation(
             culprit_sha=None,

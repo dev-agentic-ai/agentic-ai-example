@@ -1,0 +1,9 @@
+failure_class: spring_context
+key_error_contains: "Could not resolve placeholder 'test-key'"
+culprit_sha: "b309ff3"
+fix_sha: "e7389ae"
+fix_files: 
+  - src/main/resources/application.properties
+should_abstain: false
+reviewed: true   # drafted from commit diffs; set true after you check it
+notes: "b309ff3 added @Value(\"${test-key}\") to StudentController but left test-key commented out in application.properties; e7389ae uncommented it."

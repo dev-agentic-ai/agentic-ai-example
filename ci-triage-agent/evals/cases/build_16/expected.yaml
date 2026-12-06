@@ -1,0 +1,9 @@
+failure_class: compile_error
+key_error_contains: "cannot find symbol"
+culprit_sha: "1877329"
+fix_sha: "162a90a"
+fix_files: 
+  - src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java
+should_abstain: false
+reviewed: true   # drafted from commit diffs; set true after you check it
+notes: "1877329 added StudentControllerTest with missing imports; 162a90a added the missing import."

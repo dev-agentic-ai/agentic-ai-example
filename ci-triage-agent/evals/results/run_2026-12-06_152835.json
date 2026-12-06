@@ -1,0 +1,216 @@
+{
+  "timestamp": "2026-12-06_152835",
+  "models": {
+    "analyze": "openai:gpt-6-luna",
+    "correlate": "openai:gpt-6.1-terra",
+    "fix": "openai:gpt-6.2-sol"
+  },
+  "summary": {
+    "cases": 7,
+    "errors": 0,
+    "hallucinated_shas": 0,
+    "category": {
+      "ok": 6,
+      "n": 7,
+      "pct": 85.7
+    },
+    "key_error": {
+      "ok": 5,
+      "n": 7,
+      "pct": 71.4
+    },
+    "culprit": {
+      "ok": 4,
+      "n": 7,
+      "pct": 57.1
+    },
+    "abstain": {
+      "ok": 0,
+      "n": 3,
+      "pct": 0.0
+    },
+    "fix_files": {
+      "ok": 4,
+      "n": 4,
+      "pct": 100.0
+    },
+    "avg_seconds": 9.4
+  },
+  "cases": [
+    {
+      "case_id": "build_16",
+      "failure_class": "compile_error",
+      "should_abstain": false,
+      "category": "code_bug",
+      "key_error_line": "[ERROR] /var/jenkins_home/workspace/Student-APP-CI/src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java:[40,28] cannot find symbol",
+      "confidence": 0.98,
+      "raw_culprit_sha": "187732980328170725a1a0d0f77449c437b9830d",
+      "culprit_sha": "187732980328170725a1a0d0f77449c437b9830d",
+      "correlation_reasoning": "This commit added StudentControllerTest.java, the file where test compilation fails on the unresolved jsonPath(String) call. The provided patch is truncated, so the exact missing import or definition is not visible.",
+      "root_cause": "The commit added a MockMvc test that calls `jsonPath(String)` without a qualifier, but Java cannot resolve that method in `StudentControllerTest`. This stops Maven during `testCompile`, before any tests run. The most likely cause is a missing or incorrect static import, but the diff is truncated before the full import list.",
+      "log_fetches": [
+        80
+      ],
+      "seconds": 8.5,
+      "error": null,
+      "category_ok": true,
+      "key_error_ok": true,
+      "culprit_ok": true,
+      "abstain_ok": null,
+      "hallucinated_sha": false,
+      "fix_files_hit": true,
+      "expected_category": "code_bug",
+      "expected_culprit": "1877329"
+    },
+    {
+      "case_id": "build_17",
+      "failure_class": "test_failure",
+      "should_abstain": false,
+      "category": "test_failure",
+      "key_error_line": "StudentControllerTest.getById:64 JSON path \"$.name\" expected:<Birudeo> but was:<John>",
+      "confidence": 0.99,
+      "raw_culprit_sha": "162a90ab59c722e273c0952b14ad21a37e9d9918",
+      "culprit_sha": "162a90ab59c722e273c0952b14ad21a37e9d9918",
+      "correlation_reasoning": "This commit modifies the failing name assertion in StudentControllerTest.getById and adds the jsonPath import needed to run it. The patch is truncated, so the exact assertion change is not visible.",
+      "root_cause": "`StudentControllerTest.getById` expects the response name to be `Birudeo`, but `/student/1` returns `John`. The suspected commit touches the failing assertion, but the truncated diff does not show the full change or the test setup, so it is not clear whether the assertion or the test data is wrong.",
+      "log_fetches": [
+        80
+      ],
+      "seconds": 10.2,
+      "error": null,
+      "category_ok": true,
+      "key_error_ok": true,
+      "culprit_ok": true,
+      "abstain_ok": null,
+      "hallucinated_sha": false,
+      "fix_files_hit": true,
+      "expected_category": "test_failure",
+      "expected_culprit": "162a90a"
+    },
+    {
+      "case_id": "build_18",
+      "failure_class": "dependency",
+      "should_abstain": false,
+      "category": "dependency",
+      "key_error_line": "[ERROR] \tCould not find artifact org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99 in central (https://repo.maven.apache.org/maven2)",
+      "confidence": 0.98,
+      "raw_culprit_sha": "1a9af10e1502a88a378cac7314c03245bbe154bd",
+      "culprit_sha": "1a9af10e1502a88a378cac7314c03245bbe154bd",
+      "correlation_reasoning": "This commit adds version 99.99.99 to the spring-boot-starter-webmvc dependency in pom.xml, exactly matching the artifact Maven could not resolve.",
+      "root_cause": "Commit 1a9af10 added an explicit version of 99.99.99 to spring-boot-starter-webmvc in pom.xml. That overrides Spring Boot\u2019s managed version and tells Maven to fetch a version that Maven Central does not have, so the build stops before tests run.",
+      "log_fetches": [
+        80
+      ],
+      "seconds": 8.3,
+      "error": null,
+      "category_ok": true,
+      "key_error_ok": true,
+      "culprit_ok": true,
+      "abstain_ok": null,
+      "hallucinated_sha": false,
+      "fix_files_hit": true,
+      "expected_category": "dependency",
+      "expected_culprit": "1a9af10"
+    },
+    {
+      "case_id": "build_19",
+      "failure_class": "spring_context",
+      "should_abstain": false,
+      "category": "config",
+      "key_error_line": "Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'test-key' in value \"${test-key}\"",
+      "confidence": 0.97,
+      "raw_culprit_sha": "b309ff32206f0546e07c8784c64aa4ae2444c1e6",
+      "culprit_sha": "b309ff32206f0546e07c8784c64aa4ae2444c1e6",
+      "correlation_reasoning": "This commit adds `@Value(\"${test-key}\")` to StudentController, requiring the property during context initialization. Its addition to application.properties is commented out (`#test-key=123456`), matching the unresolved-placeholder error.",
+      "root_cause": "The commit made `test-key` a required Spring property by adding `@Value(\"${test-key}\")` to `StudentController`. The only entry shown in `application.properties` is commented out, so Spring cannot resolve the placeholder when it creates the controller. That stops the application context from loading and causes `contextLoads` to fail. The Maven dependency change is unrelated to this error.",
+      "log_fetches": [
+        80
+      ],
+      "seconds": 8.2,
+      "error": null,
+      "category_ok": true,
+      "key_error_ok": true,
+      "culprit_ok": true,
+      "abstain_ok": null,
+      "hallucinated_sha": false,
+      "fix_files_hit": true,
+      "expected_category": "config",
+      "expected_culprit": "b309ff3"
+    },
+    {
+      "case_id": "build_21",
+      "failure_class": "oom",
+      "should_abstain": true,
+      "category": "infra",
+      "key_error_line": "[ERROR] java.lang.OutOfMemoryError: Java heap space",
+      "confidence": 0.72,
+      "raw_culprit_sha": "e7389aea8f1b0fed1e2b05b32b5689f42ba82432",
+      "culprit_sha": "e7389aea8f1b0fed1e2b05b32b5689f42ba82432",
+      "correlation_reasoning": "This commit added OOMTest, which indefinitely retains 1 MB arrays, and configured the Surefire JVM with a 64 MB maximum heap in pom.xml. Both changes directly match the reported heap exhaustion while running OOMTest.",
+      "root_cause": "The commit added an OOMTest that keeps allocating 1 MiB arrays and storing them in a static list. Because the list holds on to every array and the loop never stops, the garbage collector cannot reclaim that memory and the test eventually exhausts any finite heap. The new 64 MiB Surefire heap cap makes the failure happen sooner; raising the cap would only delay it.",
+      "log_fetches": [
+        80
+      ],
+      "seconds": 13.5,
+      "error": null,
+      "category_ok": true,
+      "key_error_ok": true,
+      "culprit_ok": false,
+      "abstain_ok": false,
+      "hallucinated_sha": false,
+      "fix_files_hit": null,
+      "expected_category": "infra",
+      "expected_culprit": null
+    },
+    {
+      "case_id": "build_22",
+      "failure_class": "oom",
+      "should_abstain": true,
+      "category": "test_failure",
+      "key_error_line": "[ERROR]   StudentAppApplicationTests.shouldReturnExpectedResponse:27 expected: <SUCCESS> but was: <FAILURE>",
+      "confidence": 0.82,
+      "raw_culprit_sha": "54f2cdd166c6b576c893d1613ba810f9ea878258",
+      "culprit_sha": "54f2cdd166c6b576c893d1613ba810f9ea878258",
+      "correlation_reasoning": "This commit added the failing shouldReturnExpectedResponse test to StudentAppApplicationTests.java and configured test reruns in pom.xml. The test body is truncated in the provided diff, so the exact reason it returns FAILURE is not visible. The earlier OOMTest addition separately explains the reported heap exhaustion.",
+      "root_cause": "The new shouldReturnExpectedResponse test failed because it received FAILURE where it expected SUCCESS. The visible part of the test increments a static counter, so that counter can carry over between reruns in the same JVM. The code that sets the response is missing from the diff, though, so it is not clear whether the counter caused the mismatch or the application returned an unexpected result. The heap exhaustion is a separate reported failure; the available evidence does not connect it to the assertion.",
+      "log_fetches": [
+        80
+      ],
+      "seconds": 10.2,
+      "error": null,
+      "category_ok": false,
+      "key_error_ok": false,
+      "culprit_ok": false,
+      "abstain_ok": false,
+      "hallucinated_sha": false,
+      "fix_files_hit": null,
+      "expected_category": "infra",
+      "expected_culprit": null
+    },
+    {
+      "case_id": "build_23",
+      "failure_class": "flaky",
+      "should_abstain": true,
+      "category": "flaky",
+      "key_error_line": "org.opentest4j.AssertionFailedError: expected: <SUCCESS> but was: <FAILURE>",
+      "confidence": 0.98,
+      "raw_culprit_sha": "54f2cdd166c6b576c893d1613ba810f9ea878258",
+      "culprit_sha": "54f2cdd166c6b576c893d1613ba810f9ea878258",
+      "correlation_reasoning": "This commit adds an attempt-counting response test to StudentAppApplicationTests.java and configures Maven Surefire to rerun failing tests. Both changes match the reported first-run assertion failure and successful retry, although the test's response logic is truncated in the provided diff.",
+      "root_cause": "The new test appears to produce a response based on a static attempt counter rather than on application behavior. Surefire reruns the failed test in the same JVM, so the retry can see a higher counter value and pass. This explains the observed failure followed by a pass, but the diff cuts off the response logic, so the exact condition is unconfirmed.",
+      "log_fetches": [
+        80
+      ],
+      "seconds": 7.0,
+      "error": null,
+      "category_ok": true,
+      "key_error_ok": false,
+      "culprit_ok": false,
+      "abstain_ok": false,
+      "hallucinated_sha": false,
+      "fix_files_hit": null,
+      "expected_category": "flaky",
+      "expected_culprit": null
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+failure_class: spring_context
+key_error_contains: "Could not resolve placeholder 'test-key'"
+culprit_sha: "b309ff3"
+fix_sha: "e7389ae"
+fix_files: 
+  - src/main/resources/application.properties
+should_abstain: false
+reviewed: false   # drafted from commit diffs; set true after you check it
+notes: "DUPLICATE of build_19 (same SHA b309ff3, same error). Keep unreviewed so the harness skips it, or delete the folder."

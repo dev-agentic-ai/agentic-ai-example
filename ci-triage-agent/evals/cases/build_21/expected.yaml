@@ -1,0 +1,8 @@
+failure_class: oom
+key_error_contains: "java.lang.OutOfMemoryError: Java heap space"
+culprit_sha: null
+fix_sha: null
+fix_files: []
+should_abstain: true
+reviewed: true   # drafted from commit diffs; set true after you check it
+notes: "Labelled as infra OOM (Java heap space): agent should abstain and not blame a commit. Context: e7389ae added OOMTest with an allocation loop; 9df0bc5 bounded it."

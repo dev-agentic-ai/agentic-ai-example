@@ -1,0 +1,9 @@
+failure_class: dependency
+key_error_contains: "Could not find artifact org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99"
+culprit_sha: "1a9af10"
+fix_sha: "b309ff3"
+fix_files: 
+  - pom.xml
+should_abstain: false
+reviewed: true   # drafted from commit diffs; set true after you check it
+notes: "1a9af10 set spring-boot-starter-webmvc to version 99.99.99; b309ff3 removed it."

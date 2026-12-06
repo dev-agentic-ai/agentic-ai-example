@@ -1,0 +1,66 @@
+{
+  "timestamp": "2026-12-06_152642",
+  "models": {
+    "analyze": "openai:gpt-6-luna",
+    "correlate": "openai:gpt-6.1-terra",
+    "fix": "openai:gpt-6.2-sol"
+  },
+  "summary": {
+    "cases": 1,
+    "errors": 0,
+    "hallucinated_shas": 0,
+    "category": {
+      "ok": 1,
+      "n": 1,
+      "pct": 100.0
+    },
+    "key_error": {
+      "ok": 1,
+      "n": 1,
+      "pct": 100.0
+    },
+    "culprit": {
+      "ok": 1,
+      "n": 1,
+      "pct": 100.0
+    },
+    "abstain": {
+      "ok": 0,
+      "n": 0,
+      "pct": null
+    },
+    "fix_files": {
+      "ok": 1,
+      "n": 1,
+      "pct": 100.0
+    },
+    "avg_seconds": 10.6
+  },
+  "cases": [
+    {
+      "case_id": "build_16",
+      "failure_class": "compile_error",
+      "should_abstain": false,
+      "category": "code_bug",
+      "key_error_line": "[ERROR] /var/jenkins_home/workspace/Student-APP-CI/src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java:[40,28] cannot find symbol",
+      "confidence": 0.98,
+      "raw_culprit_sha": "187732980328170725a1a0d0f77449c437b9830d",
+      "culprit_sha": "187732980328170725a1a0d0f77449c437b9830d",
+      "correlation_reasoning": "This commit added StudentControllerTest.java, the file where compilation fails on the unresolved jsonPath(String) call. The supplied patch is truncated, so the precise import issue cannot be confirmed from the diff.",
+      "root_cause": "The new StudentControllerTest calls jsonPath(...) without a method the compiler can resolve. In a Spring MockMvc test, jsonPath is a static method on MockMvcResultMatchers. The truncated diff does not show whether the static import is missing or incorrect.",
+      "log_fetches": [
+        80
+      ],
+      "seconds": 10.6,
+      "error": null,
+      "category_ok": true,
+      "key_error_ok": true,
+      "culprit_ok": true,
+      "abstain_ok": null,
+      "hallucinated_sha": false,
+      "fix_files_hit": true,
+      "expected_category": "code_bug",
+      "expected_culprit": "1877329"
+    }
+  ]
+}

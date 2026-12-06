@@ -1,7 +1,6 @@
 from types import SimpleNamespace
 
 import pytest
-
 from ci_triage_agent.agent import models, nodes
 from ci_triage_agent.agent.schema_type import Correlation
 from ci_triage_agent.tools import JenkinsBuild
@@ -56,6 +55,20 @@ def test_resolve_sha_rejects_unknown(value):
 def test_route_after_fetch_logs(status, expected):
     assert nodes.route_after_fetch_logs({"build_status": status}) == expected
 
+@pytest.mark.parametrize("category", ["infra", "flaky"])
+def test_correlate_skips_llm_for_no_culprit_categories(monkeypatch, category):
+    def llm_must_not_be_called():
+        raise AssertionError("correlate LLM should not be called")
+
+    monkeypatch.setattr(models, "correlate_llm", llm_must_not_be_called)
+    state = {
+        "analysis": {"category": category, "error_summary": "", "key_error_line": "", "confidence": 0.9},
+        "commits": [{"sha": "a" * 40, "message": "m", "author": "x", "date": "", "files": []}],
+    }
+    result = nodes.correlate_commits(state)["correlation"]
+    assert result["culprit_sha"] is None
+    assert category in result["reasoning"]
+
 
 @pytest.mark.parametrize(
     "confidence, truncated, attempts, expected",
@@ -92,7 +105,7 @@ def test_fetch_logs_widens_window_and_redacts(monkeypatch):
     second = nodes.fetch_logs({"job_name": "shop", "log_attempts": 1})
     nodes.fetch_logs({"job_name": "shop", "log_attempts": 99})
 
-    assert windows == [200, 600, 2000]
+    assert windows == list(nodes.LOG_WINDOWS)
     assert "hunter2" not in first["raw_log"]
     assert first["build_number"] == 7 and second["build_status"] == "FAILURE"
 

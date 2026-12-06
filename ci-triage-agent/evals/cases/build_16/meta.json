@@ -1,0 +1,10 @@
+{
+  "case_id": "build_16",
+  "build_url": "http://localhost:8081/job/Student-APP-CI/16/",
+  "result": "FAILURE",
+  "timestamp_ms": 1796544255578,
+  "duration_ms": 7660,
+  "built_sha": "187732980328170725a1a0d0f77449c437b9830d",
+  "repo": "dev-agentic-ai/student-app",
+  "window_size": 4
+}
