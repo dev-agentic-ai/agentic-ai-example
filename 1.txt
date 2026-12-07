@@ -1,0 +1,4 @@
+uv run pytest tests/unit
+uv run --env-file .env python scripts/sync_langsmith_dataset.py --dry-run
+uv run --env-file .env python scripts/sync_langsmith_dataset.py
+uv run --env-file .env python -m ci_triage_agent.evals.langsmith_run --name baseline --repeat 3

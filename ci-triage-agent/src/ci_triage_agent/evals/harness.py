@@ -198,8 +198,23 @@ def score_case(case: EvalCase, state: dict[str, Any], raw_culprit_sha: Optional[
 # --------------------------------------------------------------------------
 # Running
 # --------------------------------------------------------------------------
-def run_case(case: EvalCase) -> CaseResult:
-    """Run the real graph on one case with Jenkins/GitHub faked and email blocked."""
+@dataclass
+class GraphRun:
+    """Raw outcome of one graph run, before scoring."""
+
+    state: dict[str, Any]
+    raw_culprit_sha: Optional[str]
+    log_fetches: list[int]
+    seconds: float
+    error: Optional[str] = None
+
+
+def run_graph(case: Any) -> GraphRun:
+    """Run the real graph once with Jenkins/GitHub faked and email blocked.
+
+    ``case`` needs ``case_id``, ``log``, ``commits`` and ``meta`` (an EvalCase works).
+    Labels are not used here, so LangSmith can run this before it scores.
+    """
     # Imported here so the fakes and scoring can be used without LangGraph loaded.
     from langgraph.checkpoint.memory import MemorySaver
     from langgraph.types import Command
@@ -210,6 +225,8 @@ def run_case(case: EvalCase) -> CaseResult:
     jenkins, github = FakeJenkins(case), FakeGitHub(case)
     recorder = RecordingLLM(models.correlate_llm())
     start = time.perf_counter()
+    state: dict[str, Any] = {}
+    error = None
 
     with ExitStack() as stack:
         stack.enter_context(patch.object(nodes, "get_jenkins_logs", jenkins.get_jenkins_logs))
@@ -222,7 +239,7 @@ def run_case(case: EvalCase) -> CaseResult:
             "configurable": {"thread_id": f"eval-{case.case_id}-{uuid.uuid4().hex[:8]}"},
             "run_name": f"eval:{case.case_id}",
             "tags": ["eval"],
-            "metadata": {"case_id": case.case_id, "failure_class": case.expected.failure_class},
+            "metadata": {"case_id": case.case_id},
         }
         inputs = {"job_name": EVAL_JOB_NAME, "build_number": None, "repo_name": EVAL_REPO,
                   "recipient_email": None}
@@ -230,15 +247,26 @@ def run_case(case: EvalCase) -> CaseResult:
             app.invoke(inputs, config)
             if app.get_state(config).next == ("human_approval",):
                 app.invoke(Command(resume="reject"), config)  # no human here: always reject
-            state = app.get_state(config).values
-            result = score_case(case, state, recorder.raw_culprit_sha)
+            state = dict(app.get_state(config).values)
         except Exception as exc:  # a crash is a result too; keep going with other cases
-            result = score_case(case, {}, recorder.raw_culprit_sha)
-            result.error = f"{type(exc).__name__}: {exc}"
+            error = f"{type(exc).__name__}: {exc}"
 
-    result.log_fetches = jenkins.windows
-    result.seconds = round(time.perf_counter() - start, 1)
+    return GraphRun(state=state, raw_culprit_sha=recorder.raw_culprit_sha, log_fetches=jenkins.windows,
+                    seconds=round(time.perf_counter() - start, 1), error=error)
+
+
+def result_from_run(case: EvalCase, run: GraphRun) -> CaseResult:
+    """Score a GraphRun against the case's labels."""
+    result = score_case(case, run.state if not run.error else {}, run.raw_culprit_sha)
+    result.error = run.error
+    result.log_fetches = run.log_fetches
+    result.seconds = run.seconds
     return result
+
+
+def run_case(case: EvalCase) -> CaseResult:
+    """Run the real graph on one case and score it."""
+    return result_from_run(case, run_graph(case))
 
 
 def run_eval(cases: list[EvalCase], repeat: int = 1, progress: bool = True) -> list[CaseResult]:
