@@ -1,5 +1,7 @@
 failure_class: compile_error
-key_error_contains: "cannot find symbol"
+key_error_contains:
+  - "cannot find symbol"
+  - "method jsonPath"
 culprit_sha: "1877329"
 fix_sha: "162a90a"
 fix_files: 

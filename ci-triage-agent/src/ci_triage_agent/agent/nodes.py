@@ -21,6 +21,7 @@ from ci_triage_agent.agent.schema_type import (
 )
 from ci_triage_agent.agent.security import redact_secrets
 from ci_triage_agent.agent.state import TriageState
+from ci_triage_agent.errors import GitHubError
 from ci_triage_agent.tools import get_jenkins_logs, get_latest_commits, send_rca_email
 
 logger = logging.getLogger(__name__)
@@ -51,12 +52,31 @@ def fetch_logs(state: TriageState) -> dict:
         "build_url": build.url,
         "raw_log": redact_secrets(build.log),  # redact before any LLM sees it
         "log_truncated": build.log_truncated,
+        "commit_sha": build.commit_sha,
     }
 
 
 def fetch_commits(state: TriageState) -> dict:
-    commits = get_latest_commits(state.get("repo_name"), count=COMMITS_TO_FETCH)
-    return {"commits": commits}
+    """Fetch the commits leading up to the commit Jenkins built.
+
+    Starting at the built SHA, not today's branch head, keeps later pushes
+    (including the fix) out of the window when an older build is triaged.
+    Falls back to the latest commits when Jenkins recorded no SHA or GitHub
+    doesn't know it (e.g. never pushed); ``commit_window`` records which.
+    """
+    repo, sha = state.get("repo_name"), state.get("commit_sha")
+    if sha:
+        try:
+            commits = get_latest_commits(repo, count=COMMITS_TO_FETCH, sha=sha)
+            return {"commits": commits, "commit_window": "built_sha"}
+        except GitHubError as exc:
+            logger.warning("Built commit %s not found on GitHub (%s); using latest commits instead", sha[:7], exc)
+            window = "latest_fallback"
+    else:
+        logger.warning("Jenkins recorded no commit SHA for this build; using latest commits instead")
+        window = "latest"
+    commits = get_latest_commits(repo, count=COMMITS_TO_FETCH)
+    return {"commits": commits, "commit_window": window}
 
 
 def send_email(state: TriageState) -> dict:

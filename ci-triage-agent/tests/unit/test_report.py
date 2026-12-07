@@ -1,3 +1,5 @@
+import pytest
+
 from ci_triage_agent.agent.report import MAX_SUBJECT_CHARS, format_rca_email
 
 SHA = "a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0"
@@ -60,3 +62,21 @@ def test_subject_is_capped():
     analysis = {**_state()["analysis"], "error_summary": "x" * 500}
     subject, _ = format_rca_email(_state(analysis=analysis))
     assert len(subject) <= MAX_SUBJECT_CHARS
+
+
+# ---- commit window line ----------------------------------------------------
+def test_body_shows_built_commit_window():
+    _, body = format_rca_email(_state(commit_sha=SHA, commit_window="built_sha"))
+    assert f"up to built commit {SHA[:10]}" in body
+
+
+@pytest.mark.parametrize("window, reason", [("latest", "Jenkins recorded no commit"),
+                                            ("latest_fallback", "not on GitHub")])
+def test_body_warns_when_window_is_not_anchored(window, reason):
+    _, body = format_rca_email(_state(commit_sha=SHA, commit_window=window))
+    assert reason in body and "culprit may be outside this window" in body
+
+
+def test_body_has_no_commit_line_when_unknown():
+    _, body = format_rca_email(_state())
+    assert "Commits:" not in body

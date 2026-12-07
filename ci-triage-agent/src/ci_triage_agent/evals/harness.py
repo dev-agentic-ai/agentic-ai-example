@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Optional
 from unittest.mock import patch
 
+from ci_triage_agent.errors import GitHubError
 from ci_triage_agent.evals.schema import EvalCase
 from ci_triage_agent.tools.github_tool import (
     MAX_FILES_PER_COMMIT,
@@ -59,20 +60,35 @@ class FakeJenkins:
             url=self.case.meta.get("build_url", ""),
             log=log,
             log_truncated=truncated,
+            commit_sha=self.case.meta.get("built_sha"),
         )
 
 
 class FakeGitHub:
-    """Serves a case's frozen commits.json in the same shape as the real tool."""
+    """Serves a case's frozen commits.json in the same shape as the real tool.
+
+    Like GitHub, ``sha`` starts the window at that commit and an unknown SHA is
+    an error. commits.json is frozen newest-first from the built commit, so a
+    correctly anchored request gets the whole window.
+    """
 
     def __init__(self, case: EvalCase):
         self.case = case
         self.calls = 0
+        self.requested_shas: list[Optional[str]] = []
 
-    def get_latest_commits(self, repo_name: Optional[str] = None, branch: Optional[str] = None, count: int = 10):
+    def get_latest_commits(self, repo_name: Optional[str] = None, branch: Optional[str] = None,
+                           count: int = 10, sha: Optional[str] = None):
         self.calls += 1
+        self.requested_shas.append(sha)
+        start = 0
+        if sha:
+            matches = [i for i, c in enumerate(self.case.commits) if c["sha"].startswith(sha)]
+            if not matches:
+                raise GitHubError(f"GitHub API error (422): No commit found for SHA: {sha}")
+            start = matches[0]
         commits = []
-        for c in self.case.commits[:count]:
+        for c in self.case.commits[start:start + count]:
             files = []
             for f in (c.get("files") or [])[:MAX_FILES_PER_COMMIT]:
                 patch_text = f.get("patch") or ""
@@ -131,6 +147,7 @@ class CaseResult:
     correlation_reasoning: Optional[str] = None
     root_cause: Optional[str] = None
     log_fetches: list[int] = field(default_factory=list)
+    commit_window: Optional[str] = None  # built_sha | latest | latest_fallback
     seconds: float = 0.0
     error: Optional[str] = None
     # scores (None = not applicable to this case)
@@ -170,6 +187,7 @@ def score_case(case: EvalCase, state: dict[str, Any], raw_culprit_sha: Optional[
         culprit_sha=correlation.get("culprit_sha"),
         correlation_reasoning=correlation.get("reasoning"),
         root_cause=fix.get("root_cause"),
+        commit_window=state.get("commit_window"),
     )
 
     # analyze_logs
@@ -355,6 +373,7 @@ def summarize(results: list[CaseResult]) -> dict[str, Any]:
         "culprit": metric("culprit_ok"),
         "abstain": metric("abstain_ok"),
         "fix_files": metric("fix_files_hit"),
+        "anchored_windows": sum(1 for r in results if r.commit_window == "built_sha"),
         "unstable_cases": sorted(unstable_cases(results)),
         "avg_seconds": round(sum(r.seconds for r in results) / len(results), 1) if results else 0,
     }
@@ -405,6 +424,7 @@ def write_report(results: list[CaseResult], out_dir: str | Path, models_used: di
         f"| Fix names a real fix file (propose_fix) | {_fmt_metric(summary['fix_files'])} |",
         f"| **Hallucinated SHAs** (must be 0) | **{summary['hallucinated_shas']}** |",
         f"| Crashed runs | {summary['errors']} |",
+        f"| Commit window anchored to built SHA | {summary['anchored_windows']}/{summary['runs']} |",
     ]
     if repeat > 1:
         lines.append(f"| Unstable cases | {len(summary['unstable_cases'])} of {summary['cases']} |")
@@ -451,7 +471,8 @@ def write_report(results: list[CaseResult], out_dir: str | Path, models_used: di
         if r.error:
             lines += [f"**Error:** `{r.error}`", ""]
         lines += [
-            f"- Category: {r.category} · culprit: {(r.culprit_sha or 'null')[:7]} · confidence: {r.confidence}",
+            f"- Category: {r.category} · culprit: {(r.culprit_sha or 'null')[:7]} · confidence: {r.confidence}"
+            f" · commit window: {r.commit_window or '—'}",
             f"- Key error line: `{(r.key_error_line or '')[:200]}`",
             f"- Correlation reasoning: {(r.correlation_reasoning or '')[:400]}",
             f"- Root cause: {(r.root_cause or '')[:400]}",

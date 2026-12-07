@@ -89,3 +89,81 @@ def test_email_failure_raises(monkeypatch):
     monkeypatch.setattr(smtplib, "SMTP", Boom)
     with pytest.raises(EmailError, match="authentication failed"):
         email_tool.send_rca_email("S", "B")
+
+
+# ---- built commit SHA from Jenkins -----------------------------------------
+from types import SimpleNamespace
+
+from ci_triage_agent.tools import github_tool, jenkins_tool
+from ci_triage_agent.tools.jenkins_tool import _built_sha
+
+BUILT = "1877329" + "0" * 33
+
+
+def test_built_sha_read_from_git_build_data():
+    info = {"actions": [{}, None, {"_class": "hudson.model.CauseAction"},
+                        {"_class": "hudson.plugins.git.util.BuildData",
+                         "lastBuiltRevision": {"SHA1": BUILT}}]}
+    assert _built_sha(info) == BUILT
+
+
+def test_built_sha_takes_the_first_checkout():
+    info = {"actions": [{"lastBuiltRevision": {"SHA1": BUILT}},
+                        {"lastBuiltRevision": {"SHA1": "f" * 40}}]}  # e.g. a shared library
+    assert _built_sha(info) == BUILT
+
+
+@pytest.mark.parametrize("info", [{}, {"actions": []}, {"actions": [{"lastBuiltRevision": None}]}])
+def test_built_sha_missing(info):
+    assert _built_sha(info) is None
+
+
+def test_get_jenkins_logs_returns_built_sha(monkeypatch):
+    class FakeServer:
+        def __init__(self, *a, **k):
+            pass
+
+        def get_build_info(self, job, number):
+            return {"result": "FAILURE", "url": "http://j/16/",
+                    "actions": [{"lastBuiltRevision": {"SHA1": BUILT}}]}
+
+        def get_build_console_output(self, job, number):
+            return "[ERROR] boom"
+
+    monkeypatch.setattr(jenkins_tool.jenkins, "Jenkins", FakeServer)
+    build = jenkins_tool.get_jenkins_logs("job", 16)
+    assert build.commit_sha == BUILT and build.status == "FAILURE"
+
+
+# ---- GitHub window start ---------------------------------------------------
+class FakeRepo:
+    def __init__(self):
+        self.refs = []
+
+    def get_commits(self, sha=None):
+        self.refs.append(sha)
+        return []
+
+
+@pytest.fixture
+def fake_repo(monkeypatch):
+    repo = FakeRepo()
+    gh = SimpleNamespace(get_repo=lambda name: repo)
+    monkeypatch.setattr(github_tool, "Github", lambda **kw: gh)
+    monkeypatch.setattr(github_tool.Auth, "Token", lambda token: token, raising=False)
+    return repo
+
+
+def test_commits_start_at_sha(fake_repo):
+    github_tool.get_latest_commits("acme/shop", sha=BUILT)
+    assert fake_repo.refs == [BUILT]
+
+
+def test_sha_takes_precedence_over_branch(fake_repo):
+    github_tool.get_latest_commits("acme/shop", branch="main", sha=BUILT)
+    assert fake_repo.refs == [BUILT]
+
+
+def test_no_sha_or_branch_uses_default_branch_head(fake_repo):
+    github_tool.get_latest_commits("acme/shop")
+    assert fake_repo.refs == [None]

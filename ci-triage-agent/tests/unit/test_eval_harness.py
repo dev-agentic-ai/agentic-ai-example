@@ -185,3 +185,32 @@ def test_report_single_run_keeps_simple_marks(tmp_path):
     case_row = next(line for line in text.splitlines() if line.startswith("| case_x"))
     assert "✅" in case_row and "/1" not in case_row
     assert "## Unstable cases" not in text
+
+
+# ---- commit window anchoring ----------------------------------------------
+
+def test_fake_jenkins_reports_built_sha_from_meta():
+    case = make_case()
+    case.meta["built_sha"] = OTHER
+    assert FakeJenkins(case).get_jenkins_logs("job").commit_sha == OTHER
+
+
+def test_fake_github_starts_window_at_requested_sha():
+    gh = FakeGitHub(make_case())
+    assert [c["sha"] for c in gh.get_latest_commits(sha=CULPRIT[:7])] == [CULPRIT]
+    assert gh.requested_shas == [CULPRIT[:7]]
+
+
+def test_fake_github_rejects_unknown_sha_like_github():
+    from ci_triage_agent.errors import GitHubError
+
+    with pytest.raises(GitHubError, match="No commit found"):
+        FakeGitHub(make_case()).get_latest_commits(sha="deadbeef")
+
+
+def test_commit_window_is_reported():
+    st = state()
+    st["commit_window"] = "built_sha"
+    r = score_case(make_case(), st, CULPRIT)
+    assert r.commit_window == "built_sha"
+    assert summarize([r])["anchored_windows"] == 1

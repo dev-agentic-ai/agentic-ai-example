@@ -146,3 +146,65 @@ def test_send_email_is_idempotent(monkeypatch):
     monkeypatch.setattr(nodes, "send_rca_email", fake_send)
     assert nodes.send_email({"email_sent": True}) == {}
     assert sent.count == 0
+
+
+# ---- commit window anchored to the built SHA --------------------------------
+def test_fetch_logs_passes_on_the_built_commit(monkeypatch):
+    def fake_logs(job, build=None, max_lines=200):
+        return JenkinsBuild(job, 7, "FAILURE", "http://j/7", "boom", False, commit_sha=SHA_B)
+
+    monkeypatch.setattr(nodes, "get_jenkins_logs", fake_logs)
+    assert nodes.fetch_logs({"job_name": "shop"})["commit_sha"] == SHA_B
+
+
+def test_fetch_commits_starts_at_the_built_commit(monkeypatch):
+    calls = []
+
+    def fake_commits(repo=None, count=10, sha=None):
+        calls.append(sha)
+        return COMMITS
+
+    monkeypatch.setattr(nodes, "get_latest_commits", fake_commits)
+    out = nodes.fetch_commits({"repo_name": "acme/shop", "commit_sha": SHA_B})
+    assert calls == [SHA_B]
+    assert out == {"commits": COMMITS, "commit_window": "built_sha"}
+
+
+def test_fetch_commits_falls_back_when_github_does_not_know_the_sha(monkeypatch):
+    from ci_triage_agent.errors import GitHubError
+
+    calls = []
+
+    def fake_commits(repo=None, count=10, sha=None):
+        calls.append(sha)
+        if sha:
+            raise GitHubError("GitHub API error (422): No commit found for SHA")
+        return COMMITS
+
+    monkeypatch.setattr(nodes, "get_latest_commits", fake_commits)
+    out = nodes.fetch_commits({"repo_name": "acme/shop", "commit_sha": SHA_B})
+    assert calls == [SHA_B, None]
+    assert out["commit_window"] == "latest_fallback" and out["commits"] == COMMITS
+
+
+def test_fetch_commits_uses_latest_when_jenkins_recorded_no_sha(monkeypatch):
+    calls = []
+
+    def fake_commits(repo=None, count=10, sha=None):
+        calls.append(sha)
+        return COMMITS
+
+    monkeypatch.setattr(nodes, "get_latest_commits", fake_commits)
+    out = nodes.fetch_commits({"repo_name": "acme/shop"})
+    assert calls == [None] and out["commit_window"] == "latest"
+
+
+def test_fetch_commits_does_not_hide_other_github_failures(monkeypatch):
+    from ci_triage_agent.errors import GitHubError
+
+    def always_fails(repo=None, count=10, sha=None):
+        raise GitHubError("GitHub API error (401): Bad credentials")
+
+    monkeypatch.setattr(nodes, "get_latest_commits", always_fails)
+    with pytest.raises(GitHubError, match="Bad credentials"):
+        nodes.fetch_commits({"repo_name": "acme/shop", "commit_sha": SHA_B})

@@ -25,6 +25,24 @@ class JenkinsBuild:
     url: str
     log: str
     log_truncated: bool
+    commit_sha: Optional[str] = None  # commit Jenkins checked out and built; None if not recorded
+
+
+def _built_sha(build_info: dict) -> Optional[str]:
+    """SHA of the commit Jenkins built, from the git plugin's BuildData action.
+
+    A pipeline that checks out more than one repository (for example a shared
+    library) has one BuildData entry per checkout. The first one is the job's own
+    SCM checkout, which is the commit we want.
+    """
+    for action in build_info.get("actions") or []:
+        if not isinstance(action, dict):
+            continue
+        sha = (action.get("lastBuiltRevision") or {}).get("SHA1")
+        if sha:
+            return sha
+    return None
+
 
 def _drop_noise(raw_log: str) -> str:
     lines = (ln for ln in raw_log.splitlines() if ln.strip() and not _NOISE.match(ln))
@@ -99,4 +117,5 @@ def get_jenkins_logs(
         url=build_info.get("url", ""),
         log=log,
         log_truncated=truncated,
+        commit_sha=_built_sha(build_info),
     )

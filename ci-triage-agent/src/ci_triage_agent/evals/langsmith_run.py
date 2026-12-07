@@ -43,6 +43,7 @@ def target(inputs: dict[str, Any]) -> dict[str, Any]:
         "analysis": run.state.get("analysis"),
         "correlation": run.state.get("correlation"),
         "fix": run.state.get("fix"),
+        "commit_window": run.state.get("commit_window"),
         "raw_culprit_sha": run.raw_culprit_sha,
         "log_fetches": run.log_fetches,
         "seconds": run.seconds,
@@ -60,7 +61,7 @@ def score_outputs(inputs: dict, outputs: dict, reference_outputs: dict) -> CaseR
         commits=inputs["commits"],
         meta=inputs.get("meta") or {},
     )
-    state = {k: outputs[k] for k in ("analysis", "correlation", "fix") if outputs.get(k)}
+    state = {k: outputs[k] for k in ("analysis", "correlation", "fix", "commit_window") if outputs.get(k)}
     run = GraphRun(state=state, raw_culprit_sha=outputs.get("raw_culprit_sha"),
                    log_fetches=outputs.get("log_fetches") or [], seconds=outputs.get("seconds") or 0.0,
                    error=outputs.get("error"))
@@ -83,6 +84,9 @@ def feedback(result: CaseResult) -> list[dict[str, Any]]:
         items.append({"key": key, "score": int(bool(value)), "comment": comment})
     items.append({"key": "no_hallucinated_sha", "score": int(not result.hallucinated_sha),
                   "comment": f"raw answer {result.raw_culprit_sha}" if result.hallucinated_sha else None})
+    if result.commit_window is not None:
+        items.append({"key": "anchored_window", "score": int(result.commit_window == "built_sha"),
+                      "comment": result.commit_window})
     items.append({"key": "no_crash", "score": int(not result.error), "comment": result.error})
     return items
 

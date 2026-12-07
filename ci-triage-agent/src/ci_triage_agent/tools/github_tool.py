@@ -18,6 +18,7 @@ def get_latest_commits(
     repo_name: Optional[str] = None,
     branch: Optional[str] = None,
     count: int = 10,
+    sha: Optional[str] = None,
 ) -> list[dict]:
     """Return recent commits with changed files and truncated diffs.
 
@@ -25,7 +26,10 @@ def get_latest_commits(
     dict: filename, status, additions, deletions, patch.
 
     ``repo_name`` is 'owner/repo' and falls back to GITHUB_DEFAULT_REPO.
-    Raises ``GitHubError`` on any failure.
+    ``sha`` starts the history at that commit (newest first), so the window is
+    the commits leading up to it rather than today's branch head. It takes
+    precedence over ``branch``.
+    Raises ``GitHubError`` on any failure, including a SHA GitHub doesn't know.
     """
     settings = get_settings()
     target_repo = (repo_name or settings.github_default_repo).strip()
@@ -33,11 +37,12 @@ def get_latest_commits(
         raise GitHubError("No repository provided and GITHUB_DEFAULT_REPO is not configured.")
 
     safe_count = max(1, min(count, MAX_COMMITS))
+    ref = sha or branch
 
     try:
         gh = Github(auth=Auth.Token(settings.github_token), timeout=15)
         repo = gh.get_repo(target_repo)
-        paginated = repo.get_commits(sha=branch) if branch else repo.get_commits()
+        paginated = repo.get_commits(sha=ref) if ref else repo.get_commits()
 
         commits: list[dict] = []
         for commit in paginated[:safe_count]:
@@ -68,7 +73,7 @@ def get_latest_commits(
         return commits
 
     except UnknownObjectException as exc:
-        raise GitHubError(f"Repository '{target_repo}' or branch '{branch}' was not found.") from exc
+        raise GitHubError(f"Repository '{target_repo}' or ref '{ref}' was not found.") from exc
     except GithubException as exc:
         detail = exc.data.get("message", str(exc)) if isinstance(exc.data, dict) else str(exc)
         raise GitHubError(f"GitHub API error ({exc.status}): {detail}") from exc

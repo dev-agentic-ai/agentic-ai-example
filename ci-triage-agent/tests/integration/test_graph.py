@@ -113,7 +113,7 @@ def test_low_confidence_widens_log_window(app, world):
     world.analyze = FakeLLM(UNSURE, CONFIDENT)  # unsure first, confident second
     app.invoke(INPUT, CFG)
 
-    assert world.windows == [200, 600]
+    assert world.windows == list(nodes.LOG_WINDOWS[:2])
     assert world.analyze.calls == 2
     assert app.get_state(CFG).next == ("human_approval",)
 
@@ -123,7 +123,7 @@ def test_low_confidence_retries_are_bounded(app, world):
     world.analyze = FakeLLM(UNSURE)  # never confident
     app.invoke(INPUT, CFG)
 
-    assert world.windows == [200, 600, 2000]
+    assert world.windows == list(nodes.LOG_WINDOWS)
     assert world.analyze.calls == 3
     assert app.get_state(CFG).next == ("human_approval",)
 

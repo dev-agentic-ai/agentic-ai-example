@@ -40,6 +40,16 @@ def format_rca_email(state: Mapping[str, Any]) -> tuple[str, str]:
             f"Why: {correlation['reasoning']}"
         )
 
+    built = state.get("commit_sha")
+    window = state.get("commit_window")
+    if window == "built_sha" and built:
+        commits_line = f"Commits:   up to built commit {built[:10]}"
+    elif window in ("latest", "latest_fallback"):
+        reason = "Jenkins recorded no commit" if window == "latest" else f"built commit {(built or '')[:10]} not on GitHub"
+        commits_line = f"Commits:   latest on default branch ({reason}); the culprit may be outside this window"
+    else:
+        commits_line = None
+
     sections = [
         "CI FAILURE - ROOT CAUSE ANALYSIS",
         "",
@@ -47,6 +57,7 @@ def format_rca_email(state: Mapping[str, Any]) -> tuple[str, str]:
         f"Build:     #{build} ({state.get('build_status', 'unknown')})",
         f"URL:       {state.get('build_url') or 'n/a'}",
         f"Category:  {analysis['category']} (log analysis confidence {analysis['confidence']:.0%})",
+        *([commits_line] if commits_line else []),
         "",
         "SUMMARY",
         analysis["error_summary"],
