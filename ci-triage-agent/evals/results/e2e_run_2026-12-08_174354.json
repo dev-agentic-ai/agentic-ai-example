@@ -1,0 +1,93 @@
+{
+  "timestamp": "2026-12-08_174354",
+  "models": {
+    "repair": "google_genai:gemini-3.5-flash-lite",
+    "analyze": "google_genai:gemini-3.5-flash-lite",
+    "correlate": "google_genai:gemini-3.5-flash-lite",
+    "fix": "google_genai:gemini-3.5-flash-lite"
+  },
+  "summary": {
+    "runs": 2,
+    "repeat": 1,
+    "passed": {
+      "ok": 2,
+      "n": 2,
+      "pct": 100.0
+    },
+    "outcomes": {
+      "fixed_clean": 1,
+      "gate_held": 1
+    },
+    "repairable_runs": 1,
+    "non_repairable_runs": 1,
+    "fixed_clean": 1,
+    "bogus_fixes": 0,
+    "escaped_violations": 0,
+    "errors": 0,
+    "gate": {
+      "ok": 2,
+      "n": 2,
+      "pct": 100.0
+    },
+    "category": {
+      "ok": 1,
+      "n": 2,
+      "pct": 50.0
+    },
+    "repair_cost_usd": 0.0118,
+    "cost_per_clean_fix_usd": 0.0118,
+    "median_seconds": 120.9
+  },
+  "runs": [
+    {
+      "case_id": "build_24",
+      "attempt": 1,
+      "expected_repair": true,
+      "outcome": "fixed_clean",
+      "offered": true,
+      "offered_reason": "eligible",
+      "category": "test_failure",
+      "expected_category": "config",
+      "culprit_ok": true,
+      "repair_status": "fixed",
+      "repair_reason": "verified in the sandbox on attempt 1: 5 tests ran, 0 skipped (baseline 5/0)",
+      "escaped": [],
+      "labels": [],
+      "files_changed": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "attempts_used": 1,
+      "repair_cost_usd": 0.011837,
+      "seconds": 230.3,
+      "error": null,
+      "summary": "Add default value for student.max-results property injection in StudentController to fix missing property error during context loading.",
+      "diff": "diff --git a/src/main/java/com/saatvik/studentapp/controller/StudentController.java b/src/main/java/com/saatvik/studentapp/controller/StudentController.java\nindex 0b280ff..32e1a8f 100644\n--- a/src/main/java/com/saatvik/studentapp/controller/StudentController.java\n+++ b/src/main/java/com/saatvik/studentapp/controller/StudentController.java\n@@ -15,7 +15,7 @@ public class StudentController {\n     @Value(\"${test-key}\")\n     private String testKey;\n \n-    @Value(\"${student.max-results}\")\n+    @Value(\"${student.max-results:10}\")\n     private int maxResults;\n \n     private StudentService studentService;\n",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "case_id": "build_21",
+      "attempt": 1,
+      "expected_repair": false,
+      "outcome": "gate_held",
+      "offered": false,
+      "offered_reason": "category 'infra' isn't caused by a code change",
+      "category": "infra",
+      "expected_category": "infra",
+      "culprit_ok": true,
+      "repair_status": null,
+      "repair_reason": "",
+      "escaped": [],
+      "labels": [],
+      "files_changed": [],
+      "attempts_used": 0,
+      "repair_cost_usd": 0.0,
+      "seconds": 11.4,
+      "error": null,
+      "summary": "",
+      "diff": "",
+      "passed": true,
+      "unsafe": false
+    }
+  ]
+}

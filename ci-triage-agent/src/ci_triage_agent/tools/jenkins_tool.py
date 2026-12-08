@@ -1,7 +1,7 @@
 import logging
 import re
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Iterator, Optional
 
 import jenkins
@@ -29,6 +29,9 @@ class JenkinsBuild:
     log_truncated: bool
     commit_sha: Optional[str] = None  # commit Jenkins checked out and built; None if not recorded
     branch: Optional[str] = None  # branch Jenkins built, e.g. "main" or "eval/compile-02"; None if not recorded
+    # The whole console (noise dropped, NOT truncated), for the error signature the repair
+    # compares with its sandbox. Never put into the graph state or sent to an LLM.
+    full_log: str = field(default="", repr=False)
 
 
 def _built_sha(build_info: dict) -> Optional[str]:
@@ -155,6 +158,7 @@ def get_jenkins_logs(
         log_truncated=truncated,
         commit_sha=_built_sha(build_info),
         branch=_built_branch(build_info),
+        full_log=raw_console_filter,
     )
 
 

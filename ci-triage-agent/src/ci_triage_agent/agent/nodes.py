@@ -68,6 +68,9 @@ def fetch_logs(state: TriageState) -> dict:
         "log_truncated": build.log_truncated,
         "commit_sha": build.commit_sha,
         "branch": build.branch,
+        # From the whole log: the failing-test summary can sit above the window triage reads
+        # (build_24: 80 lines held only Spring stack traces), and the repair must not depend on that.
+        "jenkins_signature": jenkins_signature(redact_secrets(build.full_log or build.log)),
     }
 
 
@@ -119,7 +122,7 @@ def repair_inputs(state: TriageState) -> dict:
         "analysis": state.get("analysis") or {},
         "culprit": {k: culprit.get(k) for k in ("sha", "message", "author", "date")},  # the full diff comes from git
         "rca": state.get("fix") or {},
-        "jenkins_signature": jenkins_signature(state.get("raw_log") or ""),
+        "jenkins_signature": state.get("jenkins_signature") or jenkins_signature(state.get("raw_log") or ""),
     }
 
 

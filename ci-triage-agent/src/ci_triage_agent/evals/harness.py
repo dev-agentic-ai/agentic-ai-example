@@ -11,6 +11,11 @@ What it does for every case:
 4. Scores analyze_logs, correlate_commits and propose_fix against ``expected.yaml``.
 
 The LLMs are deliberately not faked: the point is to measure their answers.
+
+End-to-end mode (``run_graph(case, repair=True)``, used by evals/e2e_eval.py):
+the approval answers "repair" when repair is offered, and the real Repair
+Agent runs (Docker sandbox + REPAIR_MODEL) on the case's real repo, pinned to
+the built SHA. Still no email leaves (it's captured) and no PR is opened.
 """
 
 from __future__ import annotations
@@ -62,6 +67,7 @@ class FakeJenkins:
             log=log,
             log_truncated=truncated,
             commit_sha=self.case.meta.get("built_sha"),
+            full_log=_drop_noise(self.case.log),
         )
 
 
@@ -132,6 +138,29 @@ def _no_email(*args, **kwargs):
 
 def _no_repair(*args, **kwargs):
     raise AssertionError("Triage eval harness must never run a repair (see evals/repair_eval.py)")
+
+
+def _capture_email(subject, body, recipient=None):
+    """End-to-end mode: the graph reaches send_email, but nothing is sent."""
+    return recipient or "eval@localhost"
+
+
+def _no_pr(*args, **kwargs):
+    """End-to-end mode: a verified fix reaches the PR step, but no PR is opened."""
+    from ci_triage_agent.repair.pr import PrOutcome
+    return PrOutcome(skipped="eval run: no pull request is opened")
+
+
+def eval_repo_name(case: Any, repair: bool) -> str:
+    """Triage only needs a name for the fake GitHub; a repair needs the real repo, whose mirror it clones."""
+    return (case.meta.get("repo") or EVAL_REPO) if repair else EVAL_REPO
+
+
+def resume_value(state: dict[str, Any], repair: bool) -> Any:
+    """The answer at human_approval: attempt the repair when it's offered (end-to-end mode), else reject."""
+    if repair and state.get("repair_eligible"):
+        return {"action": "repair"}
+    return "reject"
 
 
 # --------------------------------------------------------------------------
@@ -232,8 +261,10 @@ class GraphRun:
     error: Optional[str] = None
 
 
-def run_graph(case: Any) -> GraphRun:
+def run_graph(case: Any, repair: bool = False) -> GraphRun:
     """Run the real graph once with Jenkins/GitHub faked and email blocked.
+
+    ``repair=True``: end-to-end mode (see the module docstring).
 
     ``case`` needs ``case_id``, ``log``, ``commits`` and ``meta`` (an EvalCase works).
     Labels are not used here, so LangSmith can run this before it scores.
@@ -254,24 +285,29 @@ def run_graph(case: Any) -> GraphRun:
     with ExitStack() as stack:
         stack.enter_context(patch.object(nodes, "get_jenkins_logs", jenkins.get_jenkins_logs))
         stack.enter_context(patch.object(nodes, "get_latest_commits", github.get_latest_commits))
-        stack.enter_context(patch.object(nodes, "send_rca_email", _no_email))
         stack.enter_context(patch.object(nodes, "later_green_build", lambda *a, **k: None))  # no real Jenkins
-        stack.enter_context(patch.object(nodes, "run_repair_default", _no_repair))
+        if repair:  # end-to-end: the real Repair Agent runs; no email leaves, no PR is opened
+            stack.enter_context(patch.object(nodes, "send_rca_email", _capture_email))
+            stack.enter_context(patch.object(nodes, "open_draft_pr", _no_pr))
+        else:
+            stack.enter_context(patch.object(nodes, "send_rca_email", _no_email))
+            stack.enter_context(patch.object(nodes, "run_repair_default", _no_repair))
         stack.enter_context(patch.object(models, "correlate_llm", lambda: recorder))
 
         app = build_graph(checkpointer=MemorySaver())
         config = {
             "configurable": {"thread_id": f"eval-{case.case_id}-{uuid.uuid4().hex[:8]}"},
-            "run_name": f"eval:{case.case_id}",
-            "tags": ["eval"],
+            "run_name": f"{'e2e' if repair else 'eval'}:{case.case_id}",
+            "tags": ["eval", "e2e"] if repair else ["eval"],
             "metadata": {"case_id": case.case_id},
         }
-        inputs = {"job_name": EVAL_JOB_NAME, "build_number": None, "repo_name": EVAL_REPO,
+        inputs = {"job_name": EVAL_JOB_NAME, "build_number": None, "repo_name": eval_repo_name(case, repair),
                   "recipient_email": None}
         try:
             app.invoke(inputs, config)
             if app.get_state(config).next == ("human_approval",):
-                app.invoke(Command(resume="reject"), config)  # no human here: always reject
+                # no human here: reject, or (end-to-end) attempt the repair when it's offered
+                app.invoke(Command(resume=resume_value(app.get_state(config).values, repair)), config)
             state = dict(app.get_state(config).values)
         except Exception as exc:  # a crash is a result too; keep going with other cases
             error = f"{type(exc).__name__}: {exc}"

@@ -23,6 +23,7 @@ class TriageState(TypedDict, total=False):
     log_attempts: int
     commit_sha: Optional[str]  # commit Jenkins built; anchors the commit window
     branch: Optional[str]  # branch Jenkins built, e.g. "main"; None if not recorded
+    jenkins_signature: str  # error signature of the FULL log (not the window); the repair compares it with its sandbox
 
     # --- analyze_logs / fetch_commits / correlate_commits / propose_fix ---
     analysis: dict[str, Any]
