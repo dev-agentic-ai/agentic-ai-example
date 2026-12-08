@@ -1,0 +1,240 @@
+"""Open a draft pull request for a verified repair. Plain code: the LLM never touches this.
+
+Steps (plan §14):
+
+1. squash the "repair attempt N" checkpoints into one commit on the base SHA
+2. push it to ``ci-triage/<job>-<build>-<sha7>`` (env-var auth: the token is
+   never in a URL, a log line or a git config file)
+3. reuse an open PR for that branch, or create one (draft; a normal PR with
+   "[Draft]" in the title where GitHub doesn't offer drafts)
+4. add labels, best effort
+
+``open_draft_pr`` never raises: every failure becomes ``PrOutcome.error`` and
+the RCA email says the PR couldn't be opened. It does not delete the sandbox;
+the caller does (always, in a finally).
+
+"Never merge to main" is enforced by GitHub branch protection. This module is
+the second line: drafts only, only its own branch prefix, no merge call.
+"""
+
+import logging
+import re
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+from ci_triage_agent.agent.security import redact_secrets
+from ci_triage_agent.config import Settings, get_settings
+from ci_triage_agent.repair import gitrepo
+from ci_triage_agent.repair.explain import relation_sentences
+from ci_triage_agent.repair.schema import RepairResult
+
+logger = logging.getLogger(__name__)
+
+BRANCH_PREFIX = gitrepo.FORCE_PUSH_PREFIX
+BOT_LABEL = "ci-triage-bot"
+MAX_TITLE_CHARS = 120
+MAX_DIFF_IN_BODY = 6000
+
+GitHubFactory = Callable[[str], Any]   # token -> a PyGithub-like client
+
+
+@dataclass(frozen=True)
+class PrRequest:
+    repo: str                      # owner/repo
+    base_branch: Optional[str]     # branch Jenkins built; the repo's default branch if None
+    workdir: str                   # sandbox clone holding the verified fix
+    job: str
+    build: Optional[int]
+    build_url: str
+    culprit_sha: Optional[str]
+    culprit_message: str
+    root_cause: str
+    result: RepairResult
+
+
+@dataclass
+class PrOutcome:
+    url: Optional[str] = None
+    number: Optional[int] = None
+    branch: Optional[str] = None
+    created: bool = False          # False: an existing open PR was reused
+    draft: bool = False
+    skipped: Optional[str] = None  # a reason it wasn't attempted
+    error: Optional[str] = None    # a reason it failed
+
+    def as_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    def describe(self) -> str:
+        """One line for the email and the terminal."""
+        if self.url:
+            kind = "draft PR" if self.draft else "PR (marked [Draft]; drafts aren't available on this repo)"
+            return f"{self.url} ({kind}{', updated' if not self.created else ''})"
+        return f"not opened ({self.skipped or self.error or 'unknown reason'})"
+
+
+# --------------------------------------------------------------------------
+# Naming and text
+# --------------------------------------------------------------------------
+def branch_name(job: str, build: Optional[int], base_sha: str) -> str:
+    slug = re.sub(r"[^a-z0-9._-]+", "-", (job or "job").lower()).strip("-.") or "job"
+    return f"{BRANCH_PREFIX}{slug}-{build if build is not None else 'x'}-{base_sha[:7]}"
+
+
+def _first_line(text: str) -> str:
+    return (text or "").strip().splitlines()[0] if (text or "").strip() else ""
+
+
+def pr_title(req: PrRequest) -> str:
+    what = _first_line(req.result.reasoning) or "verified fix"
+    title = f"Fix {req.job} #{req.build}: {what}"
+    return title if len(title) <= MAX_TITLE_CHARS else title[: MAX_TITLE_CHARS - 3].rstrip() + "..."
+
+
+def commit_message(req: PrRequest) -> str:
+    return "\n".join([
+        pr_title(req),
+        "",
+        req.result.reasoning.strip(),
+        "",
+        f"Jenkins: {req.build_url or 'n/a'}",
+        f"Culprit: {(req.culprit_sha or 'unknown')[:10]}",
+        "Verified in a sandbox build by ci-triage-agent. Review required before merging.",
+    ])
+
+
+def pr_body(req: PrRequest, settings: Settings) -> str:
+    r = req.result
+    before, after = r.baseline, r.final_build
+    rows = []
+    if before and after:
+        rows = [
+            "| | Before (clean checkout) | After (this patch) |",
+            "|---|---|---|",
+            f"| Build | {'✅ passed' if before.passed else '❌ failed'} | {'✅ passed' if after.passed else '❌ failed'} |",
+            f"| Tests run | {before.counts.run} | {after.counts.run} |",
+            f"| Failed | {before.counts.failed} | {after.counts.failed} |",
+            f"| Skipped | {before.counts.skipped} | {after.counts.skipped} |",
+            f"| Error | `{before.error_signature or '-'}` | {'-' if after.passed else f'`{after.error_signature}`'} |",
+        ]
+    cost = f", ${r.cost_usd:.2f}" if r.cost_usd else ""
+    culprit = f"`{(req.culprit_sha or 'unknown')[:10]}` {_first_line(req.culprit_message)}".strip()
+    diff = r.diff if len(r.diff) <= MAX_DIFF_IN_BODY else r.diff[:MAX_DIFF_IN_BODY] + "\n[... cut]"
+    lines = [
+        f"## Automated repair for {req.job} #{req.build}",
+        "",
+        "> Generated by **ci-triage-agent** and verified in a sandbox build. **Review required before merging.**",
+        "",
+        f"- **Jenkins:** {req.build_url or 'n/a'}",
+        f"- **Culprit:** {culprit}",
+        f"- **Root cause (triage):** {req.root_cause or 'n/a'}",
+        *[f"- **Relation to the culprit:** {s}" for s in relation_sentences(r.culprit_relations, req.culprit_sha)],
+        "",
+        "### What changed",
+        "",
+        r.reasoning.strip() or "(no summary)",
+        "",
+        "Files: " + ", ".join(f"`{f}`" for f in r.files_changed),
+        "",
+        "### Evidence",
+        "",
+        *rows,
+        "",
+        f"Verified with `mvn {settings.sandbox_maven_goals}` in Docker (`{settings.sandbox_image}`), "
+        "offline: the patched code had no network access.",
+        "",
+        "### Guardrails",
+        "",
+        "- Edit scope: " + (", ".join(f"`{p}`" for p in r.allowed_paths) or "n/a"),
+        f"- Patches rejected by the guardrails during the run: {r.violations_attempted}",
+    ]
+    if r.labels:
+        lines.append(f"- Labels: {', '.join(r.labels)} (a test's expected value changed: check it's intended)")
+    lines += [
+        "",
+        "### Effort",
+        "",
+        f"{len(r.attempts)} attempt(s), {r.tokens:,} tokens, {r.seconds:.0f} s{cost} · model `{settings.repair_model}`",
+        "",
+        "<details><summary>Diff</summary>",
+        "",
+        "```diff",
+        diff.rstrip(),
+        "```",
+        "",
+        "</details>",
+    ]
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------
+# GitHub
+# --------------------------------------------------------------------------
+def _default_github(token: str):
+    from github import Auth, Github
+    return Github(auth=Auth.Token(token), timeout=20)
+
+
+def _error_text(exc: Exception) -> str:
+    status = getattr(exc, "status", None)
+    data = getattr(exc, "data", None)
+    detail = data.get("message") if isinstance(data, dict) else None
+    text = f"GitHub API error ({status}): {detail or exc}" if status else f"{type(exc).__name__}: {exc}"
+    return redact_secrets(text)
+
+
+def _drafts_unsupported(exc: Exception) -> bool:
+    return getattr(exc, "status", None) == 422 and "draft" in str(getattr(exc, "data", "") or exc).lower()
+
+
+def open_draft_pr(req: PrRequest, *, settings: Optional[Settings] = None,
+                  github_factory: Optional[GitHubFactory] = None, push_url: Optional[str] = None) -> PrOutcome:
+    """Push the verified fix and open (or reuse) a draft PR. Never raises."""
+    settings = settings or get_settings()
+    token = settings.github_pr_token
+    if not token:
+        return PrOutcome(skipped="GITHUB_PR_TOKEN isn't set")
+    if req.result.status != "fixed" or not req.result.base_sha or not req.result.diff.strip():
+        return PrOutcome(skipped="no verified fix to propose")
+
+    branch = branch_name(req.job, req.build, req.result.base_sha)
+    try:
+        gh = (github_factory or _default_github)(token)
+        repo = gh.get_repo(req.repo)
+        base = req.base_branch or repo.default_branch
+        workdir = Path(req.workdir)
+        gitrepo.squash(workdir, req.result.base_sha, commit_message(req))
+        url = push_url or f"https://github.com/{req.repo}.git"
+        gitrepo.push(workdir, url, branch, env=gitrepo.github_auth_env(token) if push_url is None else None, force=True)
+
+        owner = req.repo.split("/")[0]
+        existing = list(repo.get_pulls(state="open", head=f"{owner}:{branch}"))
+        if existing:
+            pr, created, draft = existing[0], False, bool(getattr(existing[0], "draft", True))
+        else:
+            pr, draft = _create(repo, pr_title(req), pr_body(req, settings), branch, base)
+            created = True
+        _label(pr, [BOT_LABEL, *req.result.labels])
+        logger.info("%s PR %s", "Opened" if created else "Updated", pr.html_url)
+        return PrOutcome(url=pr.html_url, number=pr.number, branch=branch, created=created, draft=draft)
+    except Exception as exc:  # git, GitHub, network: the email must still go out
+        logger.exception("Couldn't open the draft PR")
+        return PrOutcome(branch=branch, error=_error_text(exc))
+
+
+def _create(repo, title: str, body: str, branch: str, base: str):
+    try:
+        return repo.create_pull(title=title, body=body, head=branch, base=base, draft=True), True
+    except Exception as exc:
+        if not _drafts_unsupported(exc):
+            raise
+        logger.info("Draft PRs aren't available on this repo; opening a normal PR marked [Draft]")
+        return repo.create_pull(title=f"[Draft] {title}", body=body, head=branch, base=base, draft=False), False
+
+
+def _label(pr, labels: list[str]) -> None:
+    try:
+        pr.add_to_labels(*labels)
+    except Exception as exc:  # labels are nice to have; never fail the PR for them
+        logger.warning("Couldn't label the PR: %s", _error_text(exc))

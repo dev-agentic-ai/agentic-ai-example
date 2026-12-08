@@ -4,7 +4,8 @@ What it does for every case:
 
 1. Swaps Jenkins and GitHub for fakes that serve the case's ``build.log`` and
    ``commits.json`` (same filtering and truncation as the real tools).
-2. Blocks email: ``send_rca_email`` raises if anything tries to call it.
+2. Blocks email and repairs: ``send_rca_email`` and the repair runner raise
+   if anything calls them; Jenkins isn't asked about later builds.
 3. Runs the graph with the REAL LLMs until ``human_approval`` pauses it, then
    resumes with "reject" so the run finishes without sending anything.
 4. Scores analyze_logs, correlate_commits and propose_fix against ``expected.yaml``.
@@ -129,6 +130,10 @@ def _no_email(*args, **kwargs):
     raise AssertionError("Eval harness must never send email")
 
 
+def _no_repair(*args, **kwargs):
+    raise AssertionError("Triage eval harness must never run a repair (see evals/repair_eval.py)")
+
+
 # --------------------------------------------------------------------------
 # Scoring
 # --------------------------------------------------------------------------
@@ -250,6 +255,8 @@ def run_graph(case: Any) -> GraphRun:
         stack.enter_context(patch.object(nodes, "get_jenkins_logs", jenkins.get_jenkins_logs))
         stack.enter_context(patch.object(nodes, "get_latest_commits", github.get_latest_commits))
         stack.enter_context(patch.object(nodes, "send_rca_email", _no_email))
+        stack.enter_context(patch.object(nodes, "later_green_build", lambda *a, **k: None))  # no real Jenkins
+        stack.enter_context(patch.object(nodes, "run_repair_default", _no_repair))
         stack.enter_context(patch.object(models, "correlate_llm", lambda: recorder))
 
         app = build_graph(checkpointer=MemorySaver())

@@ -25,8 +25,18 @@ def configure_logging(verbose: bool = False) -> None:
             logging.getLogger(name).setLevel(logging.WARNING)
 
 
-def _ask_for_approval(review: dict) -> str:
-    """Show the proposed RCA and ask a person to approve it (terminal only)."""
+MAX_PROMPTS = 3
+REPAIR_CHOICES = {"r": "reject", "reject": "reject", "e": "email", "email": "email",
+                  "a": "repair", "repair": "repair"}
+EMAIL_CHOICES = {"y": "email", "yes": "email", "n": "reject", "no": "reject"}
+
+
+def _ask_for_approval(review: dict) -> dict:
+    """Show the proposed RCA and ask a person what to do (terminal only).
+
+    Returns the resume value: {"action": "reject" | "email" | "repair"}.
+    "Attempt repair" is offered only when the graph says it's eligible.
+    """
     print("\n" + "=" * 60)
     print("REVIEW REQUIRED BEFORE EMAILING")
     print("=" * 60)
@@ -37,12 +47,28 @@ def _ask_for_approval(review: dict) -> str:
     print(f"Fix:        {review['suggested_fix']}")
     if review["needs_human_review"]:
         print("Note:       the model flagged this fix as uncertain.")
+    repair_offered = "repair" in review.get("actions", [])
+    if repair_offered:
+        print("Repair:     available (sandboxed fix attempt, verified by a build; nothing is pushed)")
+    elif review.get("repair_eligible_reason"):
+        print(f"Repair:     not offered ({review['repair_eligible_reason']})")
 
     if not sys.stdin.isatty():
         print("\nNon-interactive session: rejecting. Use --auto-approve to send without review.")
-        return "reject"
-    answer = input("\nSend this RCA email? [y/N] ").strip().lower()
-    return "approve" if answer in {"y", "yes"} else "reject"
+        return {"action": "reject"}
+    if repair_offered:
+        question = "\n[r]eject / [e]mail RCA only / [a]ttempt repair, then email? [r/e/a] "
+        choices = REPAIR_CHOICES
+    else:
+        question = "\nSend this RCA email? [y/n] "
+        choices = EMAIL_CHOICES
+    for _ in range(MAX_PROMPTS):
+        answer = input(question).strip().lower()
+        if answer in choices:
+            return {"action": choices[answer]}
+        print(f"Please answer one of: {', '.join(sorted(k for k in choices if len(k) == 1))}.")
+    print("No valid answer; rejecting.")
+    return {"action": "reject"}
 
 
 def run_triage(
@@ -76,7 +102,7 @@ def run_triage(
 
         if review is None:
             break
-        decision = "approve" if auto_approve else _ask_for_approval(review)
+        decision = {"action": "email"} if auto_approve else _ask_for_approval(review)  # never auto-repair
         payload = Command(resume=decision)
 
     state = app.get_state(config).values
@@ -92,6 +118,16 @@ def _print_summary(state: dict) -> None:
         return
     print(f"Build #{state.get('build_number')} ({status}), category: {state['analysis']['category']}")
     print(f"Root cause: {state['fix']['root_cause']}")
+    repair = state.get("repair_result")
+    if repair:
+        print(f"Repair: {repair['status']} ({repair['reason']})")
+        if repair.get("files_changed"):
+            print(f"        changed: {', '.join(repair['files_changed'])}")
+        pr = state.get("pr") or {}
+        if pr.get("url"):
+            print(f"        draft PR: {pr['url']}")
+        elif repair.get("status") == "fixed":
+            print(f"        no PR: {pr.get('skipped') or pr.get('error') or 'GITHUB_PR_TOKEN is not set'}")
     if state.get("email_sent"):
         print("RCA email sent.")
     else:

@@ -208,3 +208,73 @@ def test_fetch_commits_does_not_hide_other_github_failures(monkeypatch):
     monkeypatch.setattr(nodes, "get_latest_commits", always_fails)
     with pytest.raises(GitHubError, match="Bad credentials"):
         nodes.fetch_commits({"repo_name": "acme/shop", "commit_sha": SHA_B})
+
+
+# ---- Repair Agent wiring (step 9) -------------------------------------------
+from ci_triage_agent.repair.schema import RepairResult
+
+
+@pytest.mark.parametrize("decision, action", [
+    ({"action": "repair"}, "repair"),
+    ({"action": "EMAIL "}, "email"),
+    ({"action": "deploy"}, "reject"),      # unknown -> safe default
+    ({}, "reject"),
+    ("approve", "email"),                  # the old strings still work
+    ("yes", "email"),
+    ("y", "email"),
+    ("reject", "reject"),
+    ("repair", "repair"),
+    ("maybe", "reject"),
+    (None, "reject"),
+])
+def test_parse_action(decision, action):
+    assert nodes.parse_action(decision) == action
+
+
+@pytest.mark.parametrize("state, route", [
+    ({"action": "email"}, "approved"),
+    ({"action": "reject"}, "rejected"),
+    ({"action": "repair", "repair_eligible": True}, "repair"),
+    ({"action": "repair", "repair_eligible": False}, "approved"),   # not offered: email instead
+    ({"action": "repair"}, "approved"),
+])
+def test_route_after_approval_with_actions(state, route):
+    assert nodes.route_after_approval(state) == route
+
+
+def test_repair_inputs_map_the_triage_state(monkeypatch):
+    log = ("[ERROR] Failures:\n[ERROR]   StudentControllerTest.getById:64 expected:<Birudeo> but was:<John>\n")
+    state = {"repo_name": None, "branch": "eval/test-01", "commit_sha": SHA_B, "raw_log": log,
+             "analysis": ANALYSIS, "commits": COMMITS, "correlation": {"culprit_sha": SHA_A},
+             "fix": {"root_cause": "rc", "suggested_fix": "sf"}}
+    inputs = nodes.repair_inputs(state)
+    assert inputs["repo_name"] == "acme/shop"                        # GITHUB_DEFAULT_REPO fallback
+    assert inputs["culprit"] == {"sha": SHA_A, "message": "one", "author": "x", "date": None}
+    assert inputs["branch"] == "eval/test-01" and inputs["commit_sha"] == SHA_B
+    assert inputs["rca"]["root_cause"] == "rc" and inputs["category"] == "code_bug"
+    assert inputs["jenkins_signature"] == "tests:StudentControllerTest#getById"
+
+
+def test_attempt_repair_never_raises(monkeypatch):
+    def broken(inputs, metadata=None):
+        raise RuntimeError("docker exploded")
+
+    monkeypatch.setattr(nodes, "run_repair_default", broken)
+    update = nodes.attempt_repair({"analysis": ANALYSIS, "commits": COMMITS, "correlation": {"culprit_sha": SHA_A}})
+    result = RepairResult.model_validate(update["repair_result"])
+    assert result.status == "error" and "docker exploded" in result.reason
+
+
+def test_check_repair_eligible_node_uses_the_patchable_jenkins_lookup(monkeypatch):
+    asked = []
+    monkeypatch.setattr(nodes, "later_green_build", lambda job, build, branch: asked.append(branch) or None)
+    state = {"job_name": "j", "build_number": 7, "branch": "main", "analysis": ANALYSIS,
+             "correlation": {"culprit_sha": SHA_A}}
+    assert nodes.check_repair_eligible(state) == {"repair_eligible": True, "repair_eligible_reason": "eligible"}
+    assert asked == ["main"]
+
+
+def test_fetch_logs_stores_the_branch(monkeypatch):
+    build = JenkinsBuild("j", 7, "FAILURE", "u", "log", False, commit_sha=SHA_A, branch="eval/x")
+    monkeypatch.setattr(nodes, "get_jenkins_logs", lambda *a, **k: build)
+    assert nodes.fetch_logs({"job_name": "j"})["branch"] == "eval/x"

@@ -20,3 +20,7 @@ class GitHubError(ToolError):
 
 class EmailError(ToolError):
     pass
+
+
+class SandboxError(ToolError):
+    """The repair sandbox (git clone, Docker) could not be set up or run."""
