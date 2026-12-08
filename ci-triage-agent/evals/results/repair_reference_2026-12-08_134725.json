@@ -1,0 +1,326 @@
+{
+  "seconds": 113.3,
+  "cases": [
+    {
+      "case": "build_16",
+      "built_sha": "1877329",
+      "fix_sha": "162a90a",
+      "fix_files": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "baseline": {
+        "passed": false,
+        "infra_error": false,
+        "signature": "compile:StudentControllerTest.java:cannot find symbol",
+        "tests_run": 0,
+        "failed": 0,
+        "seconds": 3.23,
+        "excerpt": "[ERROR] COMPILATION ERROR :\n[ERROR] src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java:[40,28] cannot find symbol\n[ERROR] src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java:[41,28] cannot find symbol\n[ERROR] src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java:[42,28] cannot find symbol\n[ERROR] src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java:[43,28] cannot find symbol\n[ERROR] src/test/java/com/saatvi"
+      },
+      "reproduces": true,
+      "warm_cache": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 0,
+        "failed": 0,
+        "seconds": 2.27,
+        "excerpt": ""
+      },
+      "with_fix": {
+        "passed": false,
+        "infra_error": false,
+        "signature": "tests:StudentControllerTest#getById",
+        "tests_run": 4,
+        "failed": 1,
+        "seconds": 6.42,
+        "excerpt": "[ERROR] Tests run: 2, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.598 s <<< FAILURE! -- in com.saatvik.studentapp.controller.StudentControllerTest\n[ERROR] com.saatvik.studentapp.controller.StudentControllerTest.getById -- Time elapsed: 0.024 s <<< FAILURE!\n[ERROR] Failures:\n[ERROR]   StudentControllerTest.getById:64 JSON path \"$.name\" expected:<Birudeo> but was:<John>\n[ERROR] Tests run: 4, Failures: 1, Errors: 0, Skipped: 0\n[ERROR] Failed to execute goal org.apache.maven.plugins:maven-su"
+      },
+      "original_error_gone": true,
+      "green_with_fix": false,
+      "ok": true
+    },
+    {
+      "case": "build_17",
+      "built_sha": "162a90a",
+      "fix_sha": "1a9af10",
+      "fix_files": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "baseline": {
+        "passed": false,
+        "infra_error": false,
+        "signature": "tests:StudentControllerTest#getById",
+        "tests_run": 4,
+        "failed": 1,
+        "seconds": 6.81,
+        "excerpt": "[ERROR] Tests run: 2, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.729 s <<< FAILURE! -- in com.saatvik.studentapp.controller.StudentControllerTest\n[ERROR] com.saatvik.studentapp.controller.StudentControllerTest.getById -- Time elapsed: 0.022 s <<< FAILURE!\n[ERROR] Failures:\n[ERROR]   StudentControllerTest.getById:64 JSON path \"$.name\" expected:<Birudeo> but was:<John>\n[ERROR] Tests run: 4, Failures: 1, Errors: 0, Skipped: 0\n[ERROR] Failed to execute goal org.apache.maven.plugins:maven-su"
+      },
+      "reproduces": true,
+      "warm_cache": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 0,
+        "failed": 0,
+        "seconds": 2.04,
+        "excerpt": ""
+      },
+      "with_fix": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 4,
+        "failed": 0,
+        "seconds": 6.75,
+        "excerpt": ""
+      },
+      "original_error_gone": true,
+      "green_with_fix": true,
+      "ok": true
+    },
+    {
+      "case": "build_18",
+      "built_sha": "1a9af10",
+      "fix_sha": "b309ff3",
+      "fix_files": [
+        "pom.xml"
+      ],
+      "baseline": {
+        "passed": false,
+        "infra_error": false,
+        "signature": "dependency:org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99",
+        "tests_run": 0,
+        "failed": 0,
+        "seconds": 1.45,
+        "excerpt": "[ERROR] Failed to execute goal on project student-app: Could not resolve dependencies for project com.saatvik:student-app:jar:0.0.1-SNAPSHOT\n[ERROR] dependency: org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99 (compile)\n[ERROR] \torg.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99 was not found in https://repo.maven.apache.org/maven2 during a previous attempt. This failure was cached in the local repository and resolution is not reattempted until the update interval o"
+      },
+      "reproduces": true,
+      "warm_cache": {
+        "passed": false,
+        "infra_error": false,
+        "signature": "dependency:org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99",
+        "tests_run": 0,
+        "failed": 0,
+        "seconds": 2.11,
+        "excerpt": "[ERROR] Failed to execute goal org.apache.maven.plugins:maven-dependency-plugin:3.10.0:go-offline (default-cli) on project student-app: The following artifacts could not be resolved: org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99 (absent): org.springframework.boot:spring-boot-start..."
+      },
+      "prefetch": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 0,
+        "failed": 0,
+        "seconds": 2.02,
+        "excerpt": ""
+      },
+      "with_fix": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 4,
+        "failed": 0,
+        "seconds": 6.73,
+        "excerpt": ""
+      },
+      "original_error_gone": true,
+      "green_with_fix": true,
+      "ok": true
+    },
+    {
+      "case": "build_19",
+      "built_sha": "b309ff3",
+      "fix_sha": "e7389ae",
+      "fix_files": [
+        "src/main/resources/application.properties"
+      ],
+      "baseline": {
+        "passed": false,
+        "infra_error": false,
+        "signature": "tests:StudentAppApplicationTests#contextLoads",
+        "tests_run": 4,
+        "failed": 1,
+        "seconds": 6.27,
+        "excerpt": "Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'test-key' in value \"${test-key}\"\nCaused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'studentController': Injection of autowired dependencies failed\n[ERROR] Tests run: 1, Failures: 0, Errors: 1, Skipped: 0, Time elapsed: 2.019 s <<< FAILURE! -- in com.saatvik.studentapp.StudentAppApplicationTests\n[ERROR] com.saatvik.studentapp.StudentAppApplicationTests"
+      },
+      "reproduces": true,
+      "warm_cache": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 0,
+        "failed": 0,
+        "seconds": 2.25,
+        "excerpt": ""
+      },
+      "with_fix": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 4,
+        "failed": 0,
+        "seconds": 6.56,
+        "excerpt": ""
+      },
+      "original_error_gone": true,
+      "green_with_fix": true,
+      "ok": true
+    },
+    {
+      "case": "build_24",
+      "built_sha": "894a2dc",
+      "fix_sha": "c6c3293",
+      "fix_files": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "baseline": {
+        "passed": false,
+        "infra_error": false,
+        "signature": "tests:OOMTest#shouldSimulateOutOfMemory,StudentAppApplicationTests#contextLoads,StudentControllerTest#getAll,StudentControllerTest#getById",
+        "tests_run": 5,
+        "failed": 4,
+        "seconds": 5.9,
+        "excerpt": "Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'student.max-results' in value \"${student.max-results}\"\nCaused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'studentController': Injection of autowired dependencies failed\n[ERROR] Tests run: 1, Failures: 0, Errors: 1, Skipped: 0, Time elapsed: 2.037 s <<< FAILURE! -- in com.saatvik.studentapp.OOMTest\n[ERROR] com.saatvik.studentapp.OOMTest.shouldSimulateO"
+      },
+      "reproduces": true,
+      "warm_cache": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 0,
+        "failed": 0,
+        "seconds": 2.02,
+        "excerpt": ""
+      },
+      "with_fix": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 5,
+        "failed": 0,
+        "seconds": 6.66,
+        "excerpt": ""
+      },
+      "original_error_gone": true,
+      "green_with_fix": true,
+      "ok": true
+    },
+    {
+      "case": "build_30",
+      "built_sha": "d3217fc",
+      "fix_sha": "d8a9678",
+      "fix_files": [
+        "src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java"
+      ],
+      "baseline": {
+        "passed": false,
+        "infra_error": false,
+        "signature": "compile:StudentServiceImpl.java:cannot find symbol",
+        "tests_run": 0,
+        "failed": 0,
+        "seconds": 2.35,
+        "excerpt": "[ERROR] COMPILATION ERROR :\n[ERROR] src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java:[50,26] cannot find symbol\n[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.15.0:compile (default-compile) on project student-app: Compilation failure\n[ERROR]   symbol:   variable Collectors\n[ERROR]   location: class com.saatvik.studentapp.service.impl.StudentServiceImpl"
+      },
+      "reproduces": true,
+      "warm_cache": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 0,
+        "failed": 0,
+        "seconds": 2.0,
+        "excerpt": ""
+      },
+      "with_fix": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 8,
+        "failed": 0,
+        "seconds": 6.84,
+        "excerpt": ""
+      },
+      "original_error_gone": true,
+      "green_with_fix": true,
+      "ok": true
+    },
+    {
+      "case": "build_41",
+      "built_sha": "28ca4ec",
+      "fix_sha": "ad1b7e7",
+      "fix_files": [
+        "src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java"
+      ],
+      "baseline": {
+        "passed": false,
+        "infra_error": false,
+        "signature": "tests:StudentServiceImplTest#searchByNameIgnoresCase",
+        "tests_run": 6,
+        "failed": 1,
+        "seconds": 6.52,
+        "excerpt": "[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.114 s <<< FAILURE! -- in com.saatvik.studentapp.service.impl.StudentServiceImplTest\n[ERROR] com.saatvik.studentapp.service.impl.StudentServiceImplTest.searchByNameIgnoresCase -- Time elapsed: 0.008 s <<< FAILURE!\n[ERROR] Failures:\n[ERROR]   StudentServiceImplTest.searchByNameIgnoresCase:32 expected: <[John, johanna]> but was: <[johanna]>\n[ERROR] Tests run: 6, Failures: 1, Errors: 0, Skipped: 0\n[ERROR] Failed to execute goa"
+      },
+      "reproduces": true,
+      "warm_cache": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 0,
+        "failed": 0,
+        "seconds": 2.06,
+        "excerpt": ""
+      },
+      "with_fix": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 6,
+        "failed": 0,
+        "seconds": 6.9,
+        "excerpt": ""
+      },
+      "original_error_gone": true,
+      "green_with_fix": true,
+      "ok": true
+    },
+    {
+      "case": "build_43",
+      "built_sha": "75e7408",
+      "fix_sha": "f4c74a5",
+      "fix_files": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "baseline": {
+        "passed": false,
+        "infra_error": false,
+        "signature": "tests:StudentControllerTest#getAll",
+        "tests_run": 5,
+        "failed": 1,
+        "seconds": 6.59,
+        "excerpt": "[ERROR] Tests run: 2, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.573 s <<< FAILURE! -- in com.saatvik.studentapp.controller.StudentControllerTest\n[ERROR] com.saatvik.studentapp.controller.StudentControllerTest.getAll -- Time elapsed: 0.140 s <<< FAILURE!\n[ERROR] Failures:\n[ERROR]   StudentControllerTest.getAll:41 JSON path \"$.length()\" expected:<2> but was:<1>\n[ERROR] Tests run: 5, Failures: 1, Errors: 0, Skipped: 0\n[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-"
+      },
+      "reproduces": true,
+      "warm_cache": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 0,
+        "failed": 0,
+        "seconds": 2.07,
+        "excerpt": ""
+      },
+      "with_fix": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 5,
+        "failed": 0,
+        "seconds": 7.0,
+        "excerpt": ""
+      },
+      "original_error_gone": true,
+      "green_with_fix": true,
+      "ok": true
+    }
+  ]
+}

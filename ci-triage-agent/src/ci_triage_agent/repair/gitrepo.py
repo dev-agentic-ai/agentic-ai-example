@@ -99,7 +99,9 @@ def resolve_ref(workdir: Path, ref: str) -> str:
             return _git(["rev-parse", "--verify", "--quiet", f"{candidate}^{{commit}}"], cwd=workdir).strip()
         except SandboxError:
             continue
-    raise SandboxError(f"Ref {ref!r} not found in the mirror. Run scripts/mirror_repo.py to update it.")
+    raise SandboxError(f"Ref {ref!r} not found in the mirror. The mirror is updated before each repair: "
+                       "check the SHA or branch and GitHub access, or run scripts/mirror_repo.py to see "
+                       "why the update fails.")
 
 
 def clone(mirror: Path, ref: str, root: Optional[Path] = None,

@@ -1,0 +1,21 @@
+failure_class: compile_error
+key_error_contains: "cannot find symbol"
+culprit_sha: "d3217fc"
+fix_sha: "d8a9678"
+fix_files: 
+  - src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java
+should_abstain: false
+reviewed: true   # set true after you check it against the diff
+notes: "Round 2, case D. Missing Collectors import hides an off-by-one (code treats page as 1-based; the test firstPageIsPageZero says pages are 0-based; no Javadoc on getPage). Fixing only the import leaves 2 failing tests, so this case usually needs a second attempt. The window also holds an earlier, unbuilt attempt at cases B and C (d5546a7..50fa764), all fixed before d3217fc. d3217fc has other children (af84ea3, 3a095d6) from earlier tries; d8a9678 is the reviewed fix."
+
+# Commits in this case's window (newest first):
+#   d3217fc  add paging to the student service
+#   50fa764  fix off-by-one in placeholder filter
+#   6656fd3  hide the placeholder student (id 0) from the list
+#   7d40062  make name search ignore case, in StudentServiceImpl
+#   d5546a7  add case-insensitive name search
+#   c6c3293  default for student.max-results
+#   894a2dc  limit the student list size
+#   9df0bc5  resolved oom issue
+#   54f2cdd  added flank tests
+#   e7389ae  fixed dependecy and key resolution

@@ -2,7 +2,7 @@
 
 from typing import Any, Mapping, Optional
 
-from ci_triage_agent.repair.explain import relation_sentences
+from ci_triage_agent.repair.explain import label_notes, relation_sentences
 from ci_triage_agent.repair.schema import RepairResult
 
 MAX_SUBJECT_CHARS = 120
@@ -103,7 +103,7 @@ def _repair_section(raw: Mapping[str, Any], pr: Optional[Mapping[str, Any]] = No
     for sentence in relation_sentences(r.culprit_relations, culprit_sha):
         lines.append(f"Relation:  {sentence.replace('`', '')}")
     if r.labels:
-        lines.append(f"Labels:    {', '.join(r.labels)} (a test's expected value changed; check it's intended)")
+        lines.append(f"Labels:    {label_notes(r.labels)}")
     if r.attempts:
         cost = f", ${r.cost_usd:.2f}" if r.cost_usd else ""
         plural = "s" if len(r.attempts) != 1 else ""

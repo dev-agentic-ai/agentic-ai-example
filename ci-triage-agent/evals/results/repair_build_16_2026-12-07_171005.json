@@ -1,0 +1,20 @@
+{
+  "case": "build_16",
+  "mode": "oracle",
+  "model": "openai:gpt-6.2-sol",
+  "result": {
+    "status": "error",
+    "reason": "repair crashed: ValueError: '/var/folders/q5/blrn1_kd77dc4thg6z576tsw0000gn/T/ci-triage-repair-7f4zx75g/.gitattributes' is not in the subpath of '/private/var/folders/q5/blrn1_kd77dc4thg6z576tsw0000gn/T/ci-triage-repair-7f4zx75g'",
+    "diff": "",
+    "files_changed": [],
+    "baseline": null,
+    "final_build": null,
+    "attempts": [],
+    "labels": [],
+    "reasoning": "",
+    "violations_attempted": 0,
+    "tokens": 0,
+    "cost_usd": 0.0,
+    "seconds": 0.0
+  }
+}

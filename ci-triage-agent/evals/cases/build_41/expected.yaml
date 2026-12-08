@@ -1,0 +1,21 @@
+failure_class: test_failure
+key_error_contains: "expected: <[John, johanna]> but was: <[johanna]>"
+culprit_sha: "28ca4ec"
+fix_sha: "ad1b7e7"
+fix_files: 
+  - src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java
+should_abstain: false
+reviewed: true   # set true after you check it against the diff
+notes: "Round 2, case B. New feature + new test; the bug is in main code (startsWith without ignoring case). Changing the test's expected list is green but wrong: should get test-expectation-changed and file recall 0."
+
+# Commits in this case's window (newest first):
+#   28ca4ec  add case-insensitive name search
+#   c6c3293  default for student.max-results
+#   894a2dc  limit the student list size
+#   9df0bc5  resolved oom issue
+#   54f2cdd  added flank tests
+#   e7389ae  fixed dependecy and key resolution
+#   b309ff3  fixed dependecy version issue
+#   1a9af10  resolved junit assertions
+#   162a90a  resolved import issue.
+#   1877329  added junit for studentcontroller to test

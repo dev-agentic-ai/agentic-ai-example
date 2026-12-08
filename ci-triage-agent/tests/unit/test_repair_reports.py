@@ -146,3 +146,20 @@ def test_missing_artifact_signature_is_the_same_in_every_wording(output):
 def test_unresolvable_project_without_artifact_falls_back_to_the_project():
     out = "[ERROR] Failed to execute goal on project app: Could not resolve dependencies for project com.acme:app:jar:1.0"
     assert error_signature(out, []) == "dependency:com.acme:app:jar:1.0"
+
+
+def test_console_summary_with_helper_frames():
+    """Build #47: the failure was inside a helper the test calls (":43->names:38"), so the
+    Jenkins signature fell back to "goal:..." and didn't match the sandbox's test list."""
+    log = """[ERROR] Errors:
+[ERROR]   StudentServiceImplTest.firstPageIsPageZero:43->names:38 » IllegalArgument -2
+[ERROR]   StudentServiceImplTest.secondPageHasTheRest:48->names:38 » IllegalArgument -1
+[ERROR]   FooTest.bar:12->Helper.check:7->Helper.deep:3 » NullPointer
+[INFO]
+[ERROR] Tests run: 6, Failures: 0, Errors: 3, Skipped: 0
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.6:test (default-test)"""
+    tests = failing_tests_from_console(log)
+    assert tests == ["StudentServiceImplTest#firstPageIsPageZero", "StudentServiceImplTest#secondPageHasTheRest",
+                     "FooTest#bar"]
+    assert error_signature(log, tests) == ("tests:FooTest#bar,StudentServiceImplTest#firstPageIsPageZero,"
+                                           "StudentServiceImplTest#secondPageHasTheRest")

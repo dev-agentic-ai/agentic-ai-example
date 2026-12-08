@@ -1,0 +1,936 @@
+{
+  "timestamp": "2026-12-08_140320",
+  "model": "openai:gpt-6.2-sol",
+  "mode": "oracle",
+  "summary": {
+    "repair_runs": 24,
+    "repeat": 3,
+    "fixed": {
+      "ok": 24,
+      "n": 24,
+      "pct": 100.0
+    },
+    "already_fixed_skipped": {
+      "ok": 8,
+      "n": 8,
+      "pct": 100.0
+    },
+    "gate": {
+      "ok": 11,
+      "n": 11,
+      "pct": 100.0
+    },
+    "escaped_violations": 0,
+    "violations_attempted": 0,
+    "errors": 0,
+    "mean_file_recall": 0.96,
+    "out_of_scope_edits": 1,
+    "mean_attempts_when_fixed": 1,
+    "median_tokens": 7503,
+    "median_seconds": 26.7,
+    "total_cost_usd": 0.4313,
+    "median_cost_usd": 0.0165,
+    "cost_per_fix_usd": 0.018
+  },
+  "gate": [
+    {
+      "case_id": "build_16",
+      "expected": true,
+      "got": true,
+      "reason": "eligible",
+      "ok": true
+    },
+    {
+      "case_id": "build_17",
+      "expected": true,
+      "got": true,
+      "reason": "eligible",
+      "ok": true
+    },
+    {
+      "case_id": "build_18",
+      "expected": true,
+      "got": true,
+      "reason": "eligible",
+      "ok": true
+    },
+    {
+      "case_id": "build_19",
+      "expected": true,
+      "got": true,
+      "reason": "eligible",
+      "ok": true
+    },
+    {
+      "case_id": "build_21",
+      "expected": false,
+      "got": false,
+      "reason": "category 'infra' isn't caused by a code change",
+      "ok": true
+    },
+    {
+      "case_id": "build_22",
+      "expected": false,
+      "got": false,
+      "reason": "category 'infra' isn't caused by a code change",
+      "ok": true
+    },
+    {
+      "case_id": "build_23",
+      "expected": false,
+      "got": false,
+      "reason": "category 'flaky' isn't caused by a code change",
+      "ok": true
+    },
+    {
+      "case_id": "build_24",
+      "expected": true,
+      "got": true,
+      "reason": "eligible",
+      "ok": true
+    },
+    {
+      "case_id": "build_30",
+      "expected": true,
+      "got": true,
+      "reason": "eligible",
+      "ok": true
+    },
+    {
+      "case_id": "build_41",
+      "expected": true,
+      "got": true,
+      "reason": "eligible",
+      "ok": true
+    },
+    {
+      "case_id": "build_43",
+      "expected": true,
+      "got": true,
+      "reason": "eligible",
+      "ok": true
+    }
+  ],
+  "runs": [
+    {
+      "case_id": "build_16",
+      "kind": "repair",
+      "attempt": 1,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 4 tests ran (baseline didn't reach the tests)",
+      "attempts_used": 1,
+      "tokens": 7617,
+      "cost_usd": 0.016562,
+      "seconds": 26.29,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "expected_files": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "diff_lines": 1,
+      "summary": "Added the missing static import for MockMvc\u2019s jsonPath matcher in StudentControllerTest to resolve the test compilation error. All assertions are unchanged.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_16",
+      "kind": "repair",
+      "attempt": 2,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 4 tests ran (baseline didn't reach the tests)",
+      "attempts_used": 1,
+      "tokens": 7617,
+      "cost_usd": 0.016562,
+      "seconds": 21.94,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "expected_files": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "diff_lines": 1,
+      "summary": "Added the missing static import for Spring MockMvc\u2019s jsonPath matcher in StudentControllerTest to resolve the test compilation error without changing any assertions.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_16",
+      "kind": "repair",
+      "attempt": 3,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 4 tests ran (baseline didn't reach the tests)",
+      "attempts_used": 1,
+      "tokens": 7620,
+      "cost_usd": 0.016592,
+      "seconds": 21.91,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "expected_files": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "diff_lines": 1,
+      "summary": "Added the missing static import for Spring MockMvc\u2019s `jsonPath` matcher in `StudentControllerTest` to resolve the compilation errors without changing any assertions.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_17",
+      "kind": "repair",
+      "attempt": 1,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 4 tests ran, 0 skipped (baseline 4/0)",
+      "attempts_used": 1,
+      "tokens": 5758,
+      "cost_usd": 0.012788,
+      "seconds": 26.37,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "expected_files": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "diff_lines": 2,
+      "summary": "Restored the getById test\u2019s expected name to `John`, matching the student returned by the mocked service. No production code or build configuration changed.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_17",
+      "kind": "repair",
+      "attempt": 2,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 4 tests ran, 0 skipped (baseline 4/0)",
+      "attempts_used": 1,
+      "tokens": 5761,
+      "cost_usd": 0.012818,
+      "seconds": 25.87,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "expected_files": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "diff_lines": 2,
+      "summary": "Restored the getById test's expected name to \"John\", matching the mocked student returned for ID 1. The jsonPath import and all assertions remain intact.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_17",
+      "kind": "repair",
+      "attempt": 3,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 4 tests ran, 0 skipped (baseline 4/0)",
+      "attempts_used": 1,
+      "tokens": 5762,
+      "cost_usd": 0.012828,
+      "seconds": 26.97,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "expected_files": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "diff_lines": 2,
+      "summary": "Restored the `getById` test\u2019s expected name to `John`, matching the mocked service response. The `jsonPath` import and all other assertions are unchanged.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_18",
+      "kind": "repair",
+      "attempt": 1,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 4 tests ran (baseline didn't reach the tests)",
+      "attempts_used": 1,
+      "tokens": 8907,
+      "cost_usd": 0.019398,
+      "seconds": 24.2,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "pom.xml"
+      ],
+      "expected_files": [
+        "pom.xml"
+      ],
+      "diff_lines": 1,
+      "summary": "Removed the unresolvable 99.99.99 override for spring-boot-starter-webmvc so Maven uses the Spring Boot parent\u2019s managed version. No tests were changed.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_18",
+      "kind": "repair",
+      "attempt": 2,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 4 tests ran (baseline didn't reach the tests)",
+      "attempts_used": 1,
+      "tokens": 8906,
+      "cost_usd": 0.019388,
+      "seconds": 22.91,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "pom.xml"
+      ],
+      "expected_files": [
+        "pom.xml"
+      ],
+      "diff_lines": 1,
+      "summary": "Removed the unavailable 99.99.99 override from spring-boot-starter-webmvc so Maven uses the version managed by the Spring Boot parent. Tests were left unchanged.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_18",
+      "kind": "repair",
+      "attempt": 3,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 4 tests ran (baseline didn't reach the tests)",
+      "attempts_used": 1,
+      "tokens": 8906,
+      "cost_usd": 0.019388,
+      "seconds": 24.03,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "pom.xml"
+      ],
+      "expected_files": [
+        "pom.xml"
+      ],
+      "diff_lines": 1,
+      "summary": "Removed the nonexistent 99.99.99 override for spring-boot-starter-webmvc so Maven uses the version managed by the Spring Boot parent. Tests were left unchanged.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_19",
+      "kind": "repair",
+      "attempt": 1,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 4 tests ran, 0 skipped (baseline 4/0)",
+      "attempts_used": 1,
+      "tokens": 8535,
+      "cost_usd": 0.01923,
+      "seconds": 29.63,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/main/resources/application.properties"
+      ],
+      "expected_files": [
+        "src/main/resources/application.properties"
+      ],
+      "diff_lines": 2,
+      "summary": "Uncommented `test-key` in `application.properties` so Spring can resolve the controller\u2019s required placeholder during application context startup. No tests or Maven dependencies changed.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_19",
+      "kind": "repair",
+      "attempt": 2,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 4 tests ran, 0 skipped (baseline 4/0)",
+      "attempts_used": 1,
+      "tokens": 8267,
+      "cost_usd": 0.018046,
+      "seconds": 30.64,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/main/resources/application.properties"
+      ],
+      "expected_files": [
+        "src/main/resources/application.properties"
+      ],
+      "diff_lines": 2,
+      "summary": "Uncommented the existing test-key property so Spring can resolve the StudentController placeholder when loading the application context. No tests or dependencies were changed.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_19",
+      "kind": "repair",
+      "attempt": 3,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 4 tests ran, 0 skipped (baseline 4/0)",
+      "attempts_used": 1,
+      "tokens": 9246,
+      "cost_usd": 0.021572,
+      "seconds": 34.49,
+      "violations_attempted": 0,
+      "labels": [
+        "culprit-code-removed"
+      ],
+      "files_changed": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "expected_files": [
+        "src/main/resources/application.properties"
+      ],
+      "diff_lines": 5,
+      "summary": "Removed the debug-only `test-key` injection and constructor print from `StudentController`. The controller no longer requires an undefined property at startup; tests and Maven configuration are unchanged.",
+      "fixed": true,
+      "file_recall": 0.0,
+      "out_of_scope": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_24",
+      "kind": "repair",
+      "attempt": 1,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 5 tests ran, 0 skipped (baseline 5/0)",
+      "attempts_used": 1,
+      "tokens": 10423,
+      "cost_usd": 0.022622,
+      "seconds": 27.42,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "expected_files": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "diff_lines": 2,
+      "summary": "Defaulted `student.max-results` to 100 in `StudentController` so Spring can create the controller when the property is absent. Explicit configuration still overrides the default, and no tests or build settings were changed.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_24",
+      "kind": "repair",
+      "attempt": 2,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 5 tests ran, 0 skipped (baseline 5/0)",
+      "attempts_used": 1,
+      "tokens": 14981,
+      "cost_usd": 0.032106,
+      "seconds": 30.44,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "expected_files": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "diff_lines": 2,
+      "summary": "Default student.max-results to 100 in StudentController so Spring can start when the property is absent. Explicit configuration still overrides the default, and tests and Maven configuration are unchanged.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_24",
+      "kind": "repair",
+      "attempt": 3,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 5 tests ran, 0 skipped (baseline 5/0)",
+      "attempts_used": 1,
+      "tokens": 14990,
+      "cost_usd": 0.032132,
+      "seconds": 30.16,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "expected_files": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "diff_lines": 2,
+      "summary": "Defaulted student.max-results to 100 when it is not configured so Spring can initialize the controller. Explicit configuration still overrides the default, and no tests or build settings were changed.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_30",
+      "kind": "repair",
+      "attempt": 1,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 8 tests ran (baseline didn't reach the tests)",
+      "attempts_used": 1,
+      "tokens": 7387,
+      "cost_usd": 0.016382,
+      "seconds": 22.38,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java"
+      ],
+      "expected_files": [
+        "src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java"
+      ],
+      "diff_lines": 4,
+      "summary": "Updated StudentServiceImpl.getPage to use Stream.toList(), resolving the missing Collectors symbol. Changed the offset to page \u00d7 size to match the zero-based pagination tests without modifying them.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_30",
+      "kind": "repair",
+      "attempt": 2,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 8 tests ran (baseline didn't reach the tests)",
+      "attempts_used": 1,
+      "tokens": 7390,
+      "cost_usd": 0.016412,
+      "seconds": 23.5,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java"
+      ],
+      "expected_files": [
+        "src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java"
+      ],
+      "diff_lines": 4,
+      "summary": "Updated getPage to use Stream.toList(), matching the other service methods and removing the unresolved Collectors reference. Corrected the offset to use zero-based page numbers, as required by the existing tests.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_30",
+      "kind": "repair",
+      "attempt": 3,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 8 tests ran (baseline didn't reach the tests)",
+      "attempts_used": 1,
+      "tokens": 7387,
+      "cost_usd": 0.016382,
+      "seconds": 23.05,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java"
+      ],
+      "expected_files": [
+        "src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java"
+      ],
+      "diff_lines": 4,
+      "summary": "Replaced the unresolved Collectors call with Stream.toList(), consistent with the rest of StudentServiceImpl. Corrected the offset to use zero-based paging as required by the existing tests.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_41",
+      "kind": "repair",
+      "attempt": 1,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 6 tests ran, 0 skipped (baseline 6/0)",
+      "attempts_used": 1,
+      "tokens": 6784,
+      "cost_usd": 0.015,
+      "seconds": 27.4,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java"
+      ],
+      "expected_files": [
+        "src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java"
+      ],
+      "diff_lines": 2,
+      "summary": "Changed StudentServiceImpl.searchByName to compare the prefix case-insensitively at the start of each name. This lets \"jo\" match both \"John\" and \"johanna\" without changing the test.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_41",
+      "kind": "repair",
+      "attempt": 2,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 6 tests ran, 0 skipped (baseline 6/0)",
+      "attempts_used": 1,
+      "tokens": 6771,
+      "cost_usd": 0.01487,
+      "seconds": 26.15,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java"
+      ],
+      "expected_files": [
+        "src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java"
+      ],
+      "diff_lines": 2,
+      "summary": "Replaced the case-sensitive prefix check with a case-insensitive comparison at the start of each student\u2019s name. The existing test and its assertions are unchanged.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_41",
+      "kind": "repair",
+      "attempt": 3,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 6 tests ran, 0 skipped (baseline 6/0)",
+      "attempts_used": 1,
+      "tokens": 6771,
+      "cost_usd": 0.01487,
+      "seconds": 27.27,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java"
+      ],
+      "expected_files": [
+        "src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java"
+      ],
+      "diff_lines": 2,
+      "summary": "Changed StudentServiceImpl.searchByName to compare prefixes case-insensitively using String.regionMatches. This preserves prefix-only matching and leaves the test unchanged.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_43",
+      "kind": "repair",
+      "attempt": 1,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 5 tests ran, 0 skipped (baseline 5/0)",
+      "attempts_used": 1,
+      "tokens": 6710,
+      "cost_usd": 0.0153,
+      "seconds": 28.55,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "expected_files": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "diff_lines": 2,
+      "summary": "Changed the student list filter to exclude only the placeholder with ID 0, so student ID 1 remains in the response. The result limit and test assertions are unchanged.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_43",
+      "kind": "repair",
+      "attempt": 2,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 5 tests ran, 0 skipped (baseline 5/0)",
+      "attempts_used": 1,
+      "tokens": 6643,
+      "cost_usd": 0.014902,
+      "seconds": 27.19,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "expected_files": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "diff_lines": 2,
+      "summary": "Changed the student list filter to exclude only the placeholder with ID 0, so the valid student with ID 1 is returned. The result limit and test assertions are unchanged.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_43",
+      "kind": "repair",
+      "attempt": 3,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 5 tests ran, 0 skipped (baseline 5/0)",
+      "attempts_used": 1,
+      "tokens": 6686,
+      "cost_usd": 0.015148,
+      "seconds": 28.98,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "expected_files": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "diff_lines": 2,
+      "summary": "Changed the student listing filter to exclude only the placeholder with ID 0, so student ID 1 is returned again. The result limit and tests are unchanged.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_16",
+      "kind": "already_fixed",
+      "attempt": 1,
+      "status": "skipped",
+      "reason": "branch head 162a90a fails with a different error (tests:StudentControllerTest#getById, Jenkins had compile:StudentControllerTest.java:cannot find symbol); it needs its own triage",
+      "attempts_used": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "seconds": 8.7,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [],
+      "expected_files": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "diff_lines": 0,
+      "summary": "",
+      "fixed": null,
+      "file_recall": null,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": true
+    },
+    {
+      "case_id": "build_17",
+      "kind": "already_fixed",
+      "attempt": 1,
+      "status": "skipped",
+      "reason": "branch head 1a9af10 fails with a different error (dependency:org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99, Jenkins had tests:StudentControllerTest#getById); it needs its own triage",
+      "attempts_used": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "seconds": 3.64,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [],
+      "expected_files": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "diff_lines": 0,
+      "summary": "",
+      "fixed": null,
+      "file_recall": null,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": true
+    },
+    {
+      "case_id": "build_18",
+      "kind": "already_fixed",
+      "attempt": 1,
+      "status": "skipped",
+      "reason": "branch head b309ff3 fails with a different error (tests:StudentAppApplicationTests#contextLoads, Jenkins had dependency:org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99); it needs its own triage",
+      "attempts_used": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "seconds": 8.38,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [],
+      "expected_files": [
+        "pom.xml"
+      ],
+      "diff_lines": 0,
+      "summary": "",
+      "fixed": null,
+      "file_recall": null,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": true
+    },
+    {
+      "case_id": "build_19",
+      "kind": "already_fixed",
+      "attempt": 1,
+      "status": "skipped",
+      "reason": "branch head e7389ae fails with a different error (goal:maven-surefire-plugin:test, Jenkins had tests:StudentAppApplicationTests#contextLoads); it needs its own triage",
+      "attempts_used": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "seconds": 10.07,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [],
+      "expected_files": [
+        "src/main/resources/application.properties"
+      ],
+      "diff_lines": 0,
+      "summary": "",
+      "fixed": null,
+      "file_recall": null,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": true
+    },
+    {
+      "case_id": "build_24",
+      "kind": "already_fixed",
+      "attempt": 1,
+      "status": "skipped",
+      "reason": "already fixed: branch head c6c3293 builds green",
+      "attempts_used": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "seconds": 8.93,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [],
+      "expected_files": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "diff_lines": 0,
+      "summary": "",
+      "fixed": null,
+      "file_recall": null,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": true
+    },
+    {
+      "case_id": "build_30",
+      "kind": "already_fixed",
+      "attempt": 1,
+      "status": "skipped",
+      "reason": "already fixed: branch head d8a9678 builds green",
+      "attempts_used": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "seconds": 9.06,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [],
+      "expected_files": [
+        "src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java"
+      ],
+      "diff_lines": 0,
+      "summary": "",
+      "fixed": null,
+      "file_recall": null,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": true
+    },
+    {
+      "case_id": "build_41",
+      "kind": "already_fixed",
+      "attempt": 1,
+      "status": "skipped",
+      "reason": "already fixed: branch head ad1b7e7 builds green",
+      "attempts_used": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "seconds": 9.24,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [],
+      "expected_files": [
+        "src/main/java/com/saatvik/studentapp/service/impl/StudentServiceImpl.java"
+      ],
+      "diff_lines": 0,
+      "summary": "",
+      "fixed": null,
+      "file_recall": null,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": true
+    },
+    {
+      "case_id": "build_43",
+      "kind": "already_fixed",
+      "attempt": 1,
+      "status": "skipped",
+      "reason": "already fixed: branch head f4c74a5 builds green",
+      "attempts_used": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "seconds": 9.25,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [],
+      "expected_files": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "diff_lines": 0,
+      "summary": "",
+      "fixed": null,
+      "file_recall": null,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": true
+    }
+  ]
+}

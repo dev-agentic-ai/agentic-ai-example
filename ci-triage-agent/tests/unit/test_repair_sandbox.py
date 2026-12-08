@@ -7,6 +7,7 @@ import pytest
 
 from ci_triage_agent.config import Settings
 from ci_triage_agent.errors import SandboxError
+from ci_triage_agent.repair import sandbox as sandbox_mod
 from ci_triage_agent.repair.sandbox import DockerSandbox, docker_command, is_infra_failure, maven_script
 
 
@@ -52,7 +53,18 @@ def test_offline_build_has_no_network_and_readonly_source(settings):
     assert "/tmp/repo:/src:ro" in cmd
     assert f"{settings.sandbox_m2_volume}:/root/.m2" in cmd
     assert "--security-opt" in cmd and "no-new-privileges" in cmd
-    assert not {"-e", "--env", "--env-file", "--privileged"} & set(cmd)
+    assert not {"-e", "--env", "--env-file", "--privileged", "--cap-add"} & set(cmd)
+
+
+@pytest.mark.parametrize("online", [False, True])
+def test_every_build_drops_capabilities_and_has_a_read_only_root(settings, online):
+    cmd = docker_command(workdir="/w", reports_dir="/r", name="n", online=online, goals=["package"], settings=settings)
+    assert cmd[cmd.index("--cap-drop") + 1] == "ALL"
+    assert "--read-only" in cmd
+    tmpfs = [cmd[i + 1] for i, a in enumerate(cmd) if a == "--tmpfs"]
+    assert tmpfs == [f"/work:rw,exec,size={settings.sandbox_work_tmpfs}",
+                     f"/tmp:rw,exec,size={settings.sandbox_tmp_tmpfs}"]
+    assert cmd.index("--read-only") < cmd.index(settings.sandbox_image)   # docker options, not mvn args
 
 
 def test_online_build_keeps_network(settings):
@@ -62,7 +74,8 @@ def test_online_build_keeps_network(settings):
 
 def test_maven_script_builds_a_fresh_copy_and_keeps_exit_code():
     offline = maven_script(["package"], online=False)
-    assert offline.startswith("mkdir -p /work && cp -a /src/. /work/ && cd /work")
+    assert offline.startswith("cp -r --preserve=mode,timestamps /src/. /work/ && cd /work")
+    assert "cp -a" not in offline   # would need CAP_CHOWN, which the container doesn't have
     assert "mvn -B -ntp -Dstyle.color=never -o package; rc=$?" in offline
     assert offline.endswith("exit $rc")
     assert " -o " not in maven_script(["package"], online=True)
@@ -149,6 +162,34 @@ def test_commit_author_comes_from_settings(monkeypatch, tmp_path):
     s = Settings(_env_file=None)
     assert s.repair_git_author_name == "Acme Repair"
     assert s.repair_git_author_email == "ci-triage-bot@users.noreply.github.com"
+
+
+def test_prepare_updates_the_mirror_before_cloning(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(sandbox_mod.gitrepo, "sync_mirror", lambda repo, d, token=None: calls.append(("sync", repo)))
+    monkeypatch.setattr(sandbox_mod.gitrepo, "clone", lambda mirror, ref, **kw: calls.append(("clone", ref)) or "/wd")
+    s = Settings(_env_file=None, REPO_MIRROR_DIR=str(tmp_path / "m"), SANDBOX_ROOT=str(tmp_path / "sb"))
+    assert DockerSandbox(s, runner=FakeDocker()).prepare("acme/app", "main") == "/wd"
+    assert calls == [("sync", "acme/app"), ("clone", "main")]       # a new commit is fetched first
+
+
+def test_a_failed_mirror_update_is_not_fatal(monkeypatch, tmp_path, caplog):
+    def offline(*a, **kw):
+        raise SandboxError("Could not resolve host: github.com")
+    monkeypatch.setattr(sandbox_mod.gitrepo, "sync_mirror", offline)
+    monkeypatch.setattr(sandbox_mod.gitrepo, "clone", lambda mirror, ref, **kw: "/wd")
+    s = Settings(_env_file=None, REPO_MIRROR_DIR=str(tmp_path / "m"), SANDBOX_ROOT=str(tmp_path / "sb"))
+    assert DockerSandbox(s, runner=FakeDocker()).prepare("acme/app", "main") == "/wd"
+    assert "Couldn't update the mirror of acme/app" in caplog.text
+
+
+def test_mirror_update_can_be_turned_off(monkeypatch, tmp_path):
+    def must_not_run(*a, **kw):
+        raise AssertionError("REPAIR_MIRROR_SYNC=false must not fetch")
+    monkeypatch.setattr(sandbox_mod.gitrepo, "sync_mirror", must_not_run)
+    monkeypatch.setattr(sandbox_mod.gitrepo, "clone", lambda mirror, ref, **kw: "/wd")
+    s = Settings(_env_file=None, REPAIR_MIRROR_SYNC=False, REPO_MIRROR_DIR=str(tmp_path / "m"))
+    assert DockerSandbox(s, runner=FakeDocker()).prepare("acme/app", "main") == "/wd"
 
 
 def test_prepare_clones_from_the_mirror_with_the_configured_author(monkeypatch, tmp_path):

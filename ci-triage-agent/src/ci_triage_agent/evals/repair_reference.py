@@ -20,7 +20,7 @@ too. The Repair Agent itself is held to green.
 All baselines run before any fix, so every online download happens before
 the first offline build.
 
-    uv run python scripts/mirror_repo.py                       # once, and after new pushes
+    uv run python scripts/mirror_repo.py                       # optional: each repair also updates it
     uv run python -m ci_triage_agent.evals.repair_reference    # all reviewed cases with a fix
     uv run python -m ci_triage_agent.evals.repair_reference --case build_16 --keep
 

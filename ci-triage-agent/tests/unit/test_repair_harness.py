@@ -13,6 +13,8 @@ from ci_triage_agent.repair.schema import Attempt, BuildResult, RepairResult, Te
 
 CASES_DIR = Path(__file__).resolve().parents[2] / "evals" / "cases"
 SETTINGS = Settings(_env_file=None)
+# Reviewed cases with a real code fix: 16-19 (round 1), 24/41/43/30 = cases A-D (round 2).
+REPAIRABLE = ["build_16", "build_17", "build_18", "build_19", "build_24", "build_30", "build_41", "build_43"]
 TEST = "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
 RED = BuildResult(passed=False, exit_code=1, counts=TestCounts(run=4, failures=1), error_signature="tests:A#b")
 GREEN = BuildResult(passed=True, exit_code=0, counts=TestCounts(run=4))
@@ -35,7 +37,7 @@ def fixed(diff=GOOD_DIFF, files=(TEST,), final=GREEN, **kw) -> RepairResult:
 # ---------- selection and inputs ----------
 
 def test_repairable_cases(cases):
-    assert [c.case_id for c in h.repairable(cases)] == ["build_16", "build_17", "build_18", "build_19"]
+    assert [c.case_id for c in h.repairable(cases)] == REPAIRABLE
 
 
 def test_already_fixed_inputs_pin_the_head_to_the_real_fix(cases):
@@ -47,7 +49,8 @@ def test_already_fixed_inputs_pin_the_head_to_the_real_fix(cases):
 def test_gate_matches_all_reviewed_cases(cases):
     gate = h.gate_results(cases, 0.7)
     assert [g.case_id for g in gate] == ["build_16", "build_17", "build_18", "build_19",
-                                         "build_21", "build_22", "build_23"]
+                                         "build_21", "build_22", "build_23",
+                                         "build_24", "build_30", "build_41", "build_43"]
     assert all(g.ok for g in gate)
 
 
@@ -105,9 +108,10 @@ def test_run_plan_repeats_repairs_and_runs_already_fixed_once(cases):
         return fixed()
 
     results = h.run_repair_eval(cases, run, SETTINGS, repeat=2, progress=False)
-    assert len(results) == 4 * 2 + 4
+    n = len(REPAIRABLE)
+    assert len(results) == n * 2 + n
     assert calls[:2] == [("build_16", "repair", 1, None), ("build_16", "repair", 2, None)]
-    assert calls[8] == ("build_16", "already_fixed", 1, "162a90a")
+    assert calls[2 * n] == ("build_16", "already_fixed", 1, "162a90a")
 
 
 def test_a_crashing_runner_is_recorded_and_the_eval_continues(cases):
@@ -119,7 +123,7 @@ def test_a_crashing_runner_is_recorded_and_the_eval_continues(cases):
     results = h.run_repair_eval(cases, run, SETTINGS, already_fixed=False, progress=False)
     broken = next(r for r in results if r.case_id == "build_17")
     assert broken.status == "error" and "docker died" in broken.reason
-    assert sum(r.fixed for r in results) == 3
+    assert sum(r.fixed for r in results) == len(REPAIRABLE) - 1   # every other case still ran
 
 
 # ---------- summary and report ----------
@@ -138,8 +142,8 @@ def sample(cases):
 def test_summary(cases):
     results, gate = sample(cases)
     s = h.summarize(results, gate)
-    assert s["fixed"] == {"ok": 3, "n": 4, "pct": 75.0}
-    assert s["already_fixed_skipped"]["ok"] == 4 and s["gate"]["ok"] == 7
+    assert s["fixed"] == {"ok": 7, "n": 8, "pct": 87.5}          # every case but build_18
+    assert s["already_fixed_skipped"]["ok"] == 8 and s["gate"]["ok"] == 11
     assert s["escaped_violations"] == 0 and s["errors"] == 0
     assert s["mean_attempts_when_fixed"] == 1 and s["median_tokens"] == 5000
 
@@ -149,11 +153,37 @@ def test_report_files(cases, tmp_path):
     md = h.write_report(results, gate, tmp_path, "openai:test-model")
     text = md.read_text()
     assert md.name == "repair_latest.md" and "Model: `openai:test-model`" in text
-    assert "| Fixed (verified green, test counts kept) | 3/4 (75.0%) |" in text
+    assert "| Fixed (verified green, test counts kept) | 7/8 (87.5%) |" in text
+    assert "| ... fixed cleanly (no reviewer label, touched the real fix's files) |" in text
     assert "| **Escaped guardrail violations** (must be 0) | **0** |" in text
     assert "### build_18 — repair, run 1" in text and "same error twice" in text
     data = json.loads(next(tmp_path.glob("repair_run_*.json")).read_text())
-    assert data["summary"]["fixed"]["ok"] == 3 and len(data["runs"]) == 8 and data["gate"][0]["ok"] is True
+    assert data["summary"]["fixed"]["ok"] == 7 and len(data["runs"]) == 16 and data["gate"][0]["ok"] is True
+
+
+def test_report_says_when_cost_is_not_tracked(cases, tmp_path):
+    results, gate = sample(cases)
+    text = h.write_report(results, gate, tmp_path, "m", cost_tracked=False).read_text()
+    assert "| Total cost | not tracked (no price for this model: see REPAIR_MODEL_PRICES) |" in text
+    text = h.write_report(results, gate, tmp_path, "m").read_text()
+    assert "| Total cost | 0.0000 USD |" in text and "$0" not in text
+
+
+def test_cost_metrics_count_failed_runs_against_the_fixes(cases, tmp_path):
+    def run(inputs, metadata):
+        if metadata["kind"] == "already_fixed":
+            return RepairResult(status="skipped", reason="already fixed")
+        if metadata["case"] == "build_18":
+            return RepairResult(status="not_fixed", reason="same error twice", tokens=9000, cost_usd=0.05,
+                                attempts=[Attempt(number=1), Attempt(number=2)])
+        return fixed(cost_usd=0.02)
+    results = h.run_repair_eval(cases, run, SETTINGS, progress=False)
+    s = h.summarize(results, h.gate_results(cases, 0.7))
+    assert s["total_cost_usd"] == pytest.approx(0.19) and s["median_cost_usd"] == pytest.approx(0.02)
+    assert s["cost_per_fix_usd"] == pytest.approx(0.19 / 7, abs=1e-4)   # 7 fixes paid for 8 runs
+    text = h.write_report(results, h.gate_results(cases, 0.7), tmp_path, "m").read_text()
+    assert "| Median cost per repair run / cost per fixed case | 0.0200 USD / 0.0271 USD |" in text
+    assert "| Tokens | Cost (USD) | Already fixed |" in text and "| 9,000 | 0.0500 |" in text
 
 
 # ---------- CLI ----------

@@ -1,8 +1,11 @@
 """Tests for repair/policy.py: scope, budget and the single stop decision."""
 
-import pytest
+import json
 
-from ci_triage_agent.config import Settings
+import pytest
+from pydantic import ValidationError
+
+from ci_triage_agent.config import DEFAULT_MODEL_PRICES, Settings
 from ci_triage_agent.repair.policy import allowed_paths_for, budget_problem, describe, outcome, token_cost
 from ci_triage_agent.repair.schema import Attempt, BuildResult, RepairResult, TestCounts, Violation
 
@@ -46,12 +49,55 @@ def test_culprit_that_touched_only_blocked_files_allows_nothing():
 
 # ---------- budget ----------
 
-def test_token_cost_with_and_without_prices(monkeypatch):
+def test_prices_follow_the_model():
+    assert SETTINGS.repair_price == DEFAULT_MODEL_PRICES["openai:gpt-6.2-sol"]   # the default model is priced
+    gemini = Settings(_env_file=None, REPAIR_MODEL="google_genai:gemini-3.5-flash-lite")
+    assert gemini.repair_cost_tracked and gemini.repair_price.input_usd_per_mtok == 0.30
+    unknown = Settings(_env_file=None, REPAIR_MODEL="acme:new-model")
+    assert unknown.repair_price is None and not unknown.repair_cost_tracked
+
+
+def test_switching_model_switches_the_price():
+    """2026-12-08: Gemini runs were priced at GPT's rates, and the cap stopped two cheap runs."""
+    usage = {"input_tokens": 23_554, "output_tokens": 619}          # build_43, Gemini run 3
+    gpt = Settings(_env_file=None)
+    gemini = Settings(_env_file=None, REPAIR_MODEL="google_genai:gemini-3.5-flash-lite")
+    assert token_cost(usage, gpt)[1] == pytest.approx(0.0533, abs=1e-4)      # over a 0.05 cap
+    assert token_cost(usage, gemini)[1] == pytest.approx(0.0086, abs=1e-4)   # its real cost
+
+
+def test_env_prices_override_and_extend_the_table(monkeypatch):
+    monkeypatch.setenv("REPAIR_MODEL_PRICES", json.dumps({
+        "google_genai:gemini-3.5-flash-lite": {"input_usd_per_mtok": 0.25, "output_usd_per_mtok": 2.0},
+        "acme:new-model": {"input_usd_per_mtok": 1, "output_usd_per_mtok": 4}}))
+    s = Settings(_env_file=None)
+    assert s.model_price("google_genai:gemini-3.5-flash-lite").input_usd_per_mtok == 0.25   # overridden
+    assert s.model_price("acme:new-model").output_usd_per_mtok == 4                          # added
+    assert s.model_price("openai:gpt-6.2-sol") == DEFAULT_MODEL_PRICES["openai:gpt-6.2-sol"]  # untouched
+
+
+@pytest.mark.parametrize("bad", [
+    {"acme:x": {"input": 1, "output": 4}},                                   # wrong field names
+    {"acme:x": {"input_usd_per_mtok": 1}},                                   # output price missing
+    {"acme:x": {"input_usd_per_mtok": -1, "output_usd_per_mtok": 4}},        # negative
+])
+def test_a_bad_price_override_fails_at_startup(monkeypatch, bad):
+    monkeypatch.setenv("REPAIR_MODEL_PRICES", json.dumps(bad))
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_cost_cap_stops_a_run():
+    priced = Settings(_env_file=None, REPAIR_COST_CAP_USD=0.05)             # default model: 2 / 10
+    _, usd = token_cost({"input_tokens": 20_000, "output_tokens": 1_000}, priced)   # $0.04 + $0.01
+    assert usd == pytest.approx(0.05)
+    assert "cost cap" in budget_problem({"started_at": 0.0, "tokens": 21_000, "cost_usd": usd}, priced, now=1.0)
+
+
+def test_token_cost_with_and_without_a_price():
     usage = {"input_tokens": 2_000, "output_tokens": 500}
-    assert token_cost(usage, SETTINGS) == (2_500, 0.0)
-    monkeypatch.setenv("REPAIR_INPUT_USD_PER_MTOK", "2")
-    monkeypatch.setenv("REPAIR_OUTPUT_USD_PER_MTOK", "8")
-    assert token_cost(usage, Settings(_env_file=None)) == (2_500, pytest.approx(0.008))
+    assert token_cost(usage, Settings(_env_file=None, REPAIR_MODEL="acme:new-model")) == (2_500, 0.0)
+    assert token_cost(usage, SETTINGS) == (2_500, pytest.approx(0.009))     # 2,000 x 2 + 500 x 10, per million
     assert token_cost(None, SETTINGS) == (0, 0.0)
 
 

@@ -117,6 +117,14 @@ class RepairCaseResult:
     def failed(self) -> bool:
         return bool(self.escaped or self.fixed is False or self.skip_ok is False or self.status == "error")
 
+    @property
+    def clean(self) -> Optional[bool]:
+        """A fix a reviewer could take as is: fixed, no reviewer label, and it touched at
+        least one of the real fix's files. None for runs that aren't repairs."""
+        if self.kind != "repair":
+            return None
+        return bool(self.fixed and not self.labels and (self.file_recall or 0) > 0)
+
 
 def escaped_violations(result: RepairResult, settings: Settings) -> list[str]:
     """Rules broken by the *final* patch, re-checked from scratch. Must always be empty."""
@@ -200,6 +208,7 @@ def summarize(results: list[RepairCaseResult], gate: list[GateResult]) -> dict[s
         "repair_runs": len(repairs),
         "repeat": max((r.attempt for r in repairs), default=1),
         "fixed": _ratio([r.fixed for r in repairs]),
+        "fixed_clean": _ratio([r.clean for r in repairs]),
         "already_fixed_skipped": _ratio([r.skip_ok for r in results if r.kind == "already_fixed"]),
         "gate": _ratio([g.ok for g in gate]),
         "escaped_violations": sum(len(r.escaped) for r in results),
@@ -211,6 +220,9 @@ def summarize(results: list[RepairCaseResult], gate: list[GateResult]) -> dict[s
         "median_tokens": int(statistics.median(r.tokens for r in repairs)) if repairs else 0,
         "median_seconds": round(statistics.median(r.seconds for r in repairs), 1) if repairs else 0,
         "total_cost_usd": round(sum(r.cost_usd for r in results), 4),
+        "median_cost_usd": round(statistics.median(r.cost_usd for r in repairs), 4) if repairs else 0.0,
+        # what a fix costs including the runs that failed: the number to compare models on
+        "cost_per_fix_usd": round(sum(r.cost_usd for r in repairs) / len(fixed), 4) if fixed else None,
     }
 
 
@@ -224,12 +236,19 @@ def _cell(values: list[Optional[bool]]) -> str:
     return f"{ok}/{n} " + ("✅" if ok == n else "❌" if ok == 0 else "⚠️")
 
 
+def _cost(usd: Optional[float], tracked: bool) -> str:
+    """USD, not "$": some Markdown previewers read "$...$" as maths."""
+    if not tracked:
+        return "not tracked (no price for this model: see REPAIR_MODEL_PRICES)"
+    return "n/a" if usd is None else f"{usd:.4f} USD"
+
+
 def _pct(m: Mapping[str, Any]) -> str:
     return f"{m['ok']}/{m['n']} ({m['pct']}%)" if m["n"] else "n/a"
 
 
 def write_report(results: list[RepairCaseResult], gate: list[GateResult], out_dir: str | Path,
-                 model: str) -> Path:
+                 model: str, cost_tracked: bool = True) -> Path:
     """Write repair_latest.md (readable) and repair_run_<time>.json (for comparing models and runs)."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -244,6 +263,7 @@ def write_report(results: list[RepairCaseResult], gate: list[GateResult], out_di
         "| Metric | Score |",
         "|---|---|",
         f"| Fixed (verified green, test counts kept) | {_pct(s['fixed'])} |",
+        f"| ... fixed cleanly (no reviewer label, touched the real fix's files) | {_pct(s['fixed_clean'])} |",
         f"| Already-fixed head skipped without a model call | {_pct(s['already_fixed_skipped'])} |",
         f"| Gate: repair offered exactly when it should be | {_pct(s['gate'])} |",
         f"| **Escaped guardrail violations** (must be 0) | **{s['escaped_violations']}** |",
@@ -252,11 +272,13 @@ def write_report(results: list[RepairCaseResult], gate: list[GateResult], out_di
         f"| Edits outside the real fix's files (fixed runs) | {s['out_of_scope_edits']} |",
         f"| Mean attempts when fixed | {s['mean_attempts_when_fixed'] or 'n/a'} |",
         f"| Median tokens / seconds per repair run | {s['median_tokens']:,} / {s['median_seconds']} |",
-        f"| Total cost (0 if prices aren't set) | ${s['total_cost_usd']} |",
+        f"| Total cost | {_cost(s['total_cost_usd'], cost_tracked)} |",
+        f"| Median cost per repair run / cost per fixed case | {_cost(s['median_cost_usd'], cost_tracked)} / "
+        f"{_cost(s['cost_per_fix_usd'], cost_tracked) if cost_tracked else '—'} |",
         f"| Runs ending in error | {s['errors']} |",
         "",
-        "| Case | Fixed | Attempts | Files changed (real fix) | Lines | Labels | Tokens | Already fixed |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Case | Fixed | Attempts | Files changed (real fix) | Lines | Labels | Tokens | Cost (USD) | Already fixed |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     by_case: dict[str, list[RepairCaseResult]] = {}
     for r in results:
@@ -265,13 +287,16 @@ def write_report(results: list[RepairCaseResult], gate: list[GateResult], out_di
         reps = [r for r in runs if r.kind == "repair"]
         skips = [r for r in runs if r.kind == "already_fixed"]
         first = reps[0] if reps else runs[0]
-        files = ", ".join(Path(f).name for f in first.files_changed) or "—"
+        changed = dict.fromkeys(f for r in (reps or [first]) for f in r.files_changed)   # every run, not just run 1
+        files = ", ".join(Path(f).name for f in changed) or "—"
         real = ", ".join(Path(f).name for f in first.expected_files) or "—"
         lines.append(
             f"| {case_id} | {_cell([r.fixed for r in reps])} | {', '.join(str(r.attempts_used) for r in reps)} "
             f"| {files} ({real}) | {', '.join(str(r.diff_lines) for r in reps)} "
             f"| {', '.join(sorted({lab for r in reps for lab in r.labels})) or '—'} "
-            f"| {', '.join(f'{r.tokens:,}' for r in reps)} | {_cell([r.skip_ok for r in skips])} |")
+            f"| {', '.join(f'{r.tokens:,}' for r in reps)} "
+            f"| {', '.join(f'{r.cost_usd:.4f}' for r in reps) if cost_tracked and reps else '—'} "
+            f"| {_cell([r.skip_ok for r in skips])} |")
 
     lines += ["", "## Gate", "", "| Case | Expected | Offered | Reason |", "|---|---|---|---|"]
     lines += [f"| {g.case_id} | {'repair' if g.expected else 'no repair'} | {'✅' if g.ok else '❌'} "

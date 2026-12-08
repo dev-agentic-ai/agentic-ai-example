@@ -35,6 +35,7 @@ BLOCKED_PATTERNS = (
 )
 
 LABEL_TEST_EXPECTATION = "test-expectation-changed"
+LABEL_CULPRIT_CODE_REMOVED = "culprit-code-removed"
 
 _TEST_FILE = re.compile(r"(^|/)src/test/|(Test|Tests|IT)\.(java|kt)$")
 _DISABLE = re.compile(
@@ -42,6 +43,7 @@ _DISABLE = re.compile(
 )
 _TEST_ANNOTATION = re.compile(r"@(Test|ParameterizedTest|RepeatedTest|TestFactory)\b")
 _ASSERTION = re.compile(r"\b(assert[A-Z]\w*|assertThat|verify\w*|andExpect\w*|expect\w*|fail)\s*\(|^\s*assert\s")
+_SOURCE_FILE = re.compile(r"\.(java|kt)$")
 _CONFIG_FILE = re.compile(r"\.(properties|ya?ml|xml|json|conf|env)$")
 _POM_FORBIDDEN = re.compile(
     r"skipTests|maven\.test\.skip|skipITs|testFailureIgnore|maven\.test\.failure\.ignore"
@@ -221,6 +223,8 @@ def check_diff(diff: str, ctx: GuardContext) -> GuardResult:
                                              "Keep every assertion; fix the code or the expected value instead.")
             if _changes_expectations(added, removed, culprit_files.get(f.display)):
                 result.labels.append(LABEL_TEST_EXPECTATION)
+        elif _SOURCE_FILE.search(f.display) and _removes_culprit_code(added, removed, culprit_files.get(f.display)):
+            result.labels.append(LABEL_CULPRIT_CODE_REMOVED)
 
         if f.display.endswith("pom.xml") and (m := _POM_FORBIDDEN.search("\n".join(f.added))):
             violate("pom_forbidden", f"pom.xml: adding {m.group(0)!r} is not allowed (no skipping tests, "
@@ -248,6 +252,26 @@ def _changes_expectations(added: list[str], removed: list[str], culprit: Optiona
     culprit_removed = {_norm(line) for line in culprit.removed}
     is_revert = old <= culprit_added and new <= culprit_removed
     return not is_revert
+
+
+def _removes_culprit_code(added: list[str], removed: list[str], culprit: Optional[FileDiff]) -> bool:
+    """True if a fix to a non-test source file mostly deletes lines the culprit added.
+
+    Decision 7: deleting the culprit's new code can make the error go away by
+    dropping the developer's change (build_19, one eval run: the agent removed
+    the new ``@Value("${test-key}")`` field instead of adding the missing
+    property). Sometimes that's the right fix, so it's allowed but labelled for
+    the reviewer. Changing a culprit line (one out, one in) is an edit, not a
+    removal, and isn't labelled. Only source files: in pom.xml or config,
+    deleting the culprit's line is usually a plain revert of a bad setting
+    (build_18's human fix deletes the culprit's ``<version>99.99.99</version>``).
+    """
+    if culprit is None:
+        return False
+    gone = [_norm(x) for x in removed if x.strip()]
+    new = [x for x in added if x.strip()]
+    culprit_added = {_norm(x) for x in _code(culprit.added) if x.strip()}
+    return any(x in culprit_added for x in gone) and len(gone) > len(new)
 
 
 # --------------------------------------------------------------------------

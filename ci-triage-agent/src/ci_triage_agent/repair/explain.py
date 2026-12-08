@@ -9,6 +9,19 @@ from typing import Iterable, Optional
 
 from ci_triage_agent.repair.schema import CulpritRelation
 
+# What each guardrail label asks the reviewer to check. Keyed by the label
+# strings in repair/guardrails.py (a test keeps the two in step); kept here so
+# the email (agent/report.py) doesn't import the guardrails module.
+LABEL_NOTES = {
+    "test-expectation-changed": "a test's expected value changed: check it's intended",
+    "culprit-code-removed": "the fix deletes code the culprit added: check the developer's change isn't lost",
+}
+
+
+def label_notes(labels: Iterable[str]) -> str:
+    """'label (what to check); label (what to check)', for the PR body and the email."""
+    return "; ".join(f"{lab} ({LABEL_NOTES.get(lab, 'check it')})" for lab in labels)
+
 
 def relation_sentences(relations: Iterable[CulpritRelation], culprit_sha: Optional[str]) -> list[str]:
     """One sentence per file, e.g. "Restores the assertion in `FooTest.java` to its value

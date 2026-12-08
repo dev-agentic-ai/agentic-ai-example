@@ -54,7 +54,8 @@ def cases(applied):
 
 
 def test_only_reviewed_cases_with_a_real_fix_are_checked(cases):
-    assert [c.case_id for c in cases] == ["build_16", "build_17", "build_18", "build_19"]
+    assert [c.case_id for c in cases] == ["build_16", "build_17", "build_18", "build_19",
+                                          "build_24", "build_30", "build_41", "build_43"]
 
 
 def test_all_online_work_happens_before_any_offline_build(cases):
@@ -62,8 +63,8 @@ def test_all_online_work_happens_before_any_offline_build(cases):
     repair_reference.run_reference(cases, sb, log=lambda *_: None)
     first_offline = next(i for i, c in enumerate(sb.calls) if c[0] == "build" and c[2] is False)
     phase1 = sb.calls[:first_offline]
-    assert sum(1 for c in phase1 if c[0] == "build" and c[2] is True) == 4
-    assert sum(1 for c in phase1 if c[0] == "prefetch") == 4  # cache warm-up per baseline
+    assert sum(1 for c in phase1 if c[0] == "build" and c[2] is True) == len(cases)
+    assert sum(1 for c in phase1 if c[0] == "prefetch") == len(cases)  # cache warm-up per baseline
 
 
 def test_good_sandbox_passes_every_case(cases, applied):
@@ -110,7 +111,7 @@ def test_one_broken_case_does_not_stop_the_others(cases):
 def test_workdirs_are_cleaned_unless_kept(cases):
     sb = FakeSandbox()
     repair_reference.run_reference(cases, sb, log=lambda *_: None)
-    assert len(sb.cleaned) == 4
+    assert len(sb.cleaned) == len(cases)
     kept = FakeSandbox()
     repair_reference.run_reference(cases, kept, keep=True, log=lambda *_: None)
     assert kept.cleaned == []

@@ -117,8 +117,8 @@ def test_start_attempt_gives_a_fresh_compact_context(world):
 
 
 def test_agent_counts_tokens_and_spots_submit(world, monkeypatch):
-    monkeypatch.setenv("REPAIR_INPUT_USD_PER_MTOK", "1")
-    monkeypatch.setenv("REPAIR_OUTPUT_USD_PER_MTOK", "10")
+    monkeypatch.setenv("REPAIR_MODEL_PRICES",
+                       '{"openai:gpt-6.2-sol": {"input_usd_per_mtok": 1, "output_usd_per_mtok": 10}}')
     priced = Settings(_env_file=None)
     sb = FakeSandbox(world["mirrors"], world["root"])
     llm = ScriptedLLM([ai(call("ReadFile", path=TEST)), ai(call("Submit", summary="done"))])

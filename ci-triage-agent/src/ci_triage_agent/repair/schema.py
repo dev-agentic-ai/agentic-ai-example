@@ -153,7 +153,7 @@ class RepairResult(BaseModel):
     reasoning: str = Field(default="", description="Last submit() summary")
     violations_attempted: int = Field(default=0, ge=0)
     tokens: int = Field(default=0, ge=0, description="Model tokens used (input + output)")
-    cost_usd: float = Field(default=0.0, ge=0, description="0 unless REPAIR_*_USD_PER_MTOK prices are set")
+    cost_usd: float = Field(default=0.0, ge=0, description="0 when REPAIR_MODEL has no known price")
     seconds: float = Field(default=0.0, ge=0)
 
     @model_validator(mode="after")

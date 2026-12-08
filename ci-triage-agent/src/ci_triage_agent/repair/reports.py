@@ -28,7 +28,9 @@ MAX_LINE_CHARS = 300
 # Only absolute paths after whitespace match, so a repo folder named "workspace" is kept.
 _WORKSPACE = re.compile(r"(?:(?<!\S)/work/|(?<!\S)/\S*?/workspace/[^/\s]+/)")
 
-_CONSOLE_TEST = re.compile(r"^\[ERROR\]\s{2,}(?:Run \d+: )?([\w$.]+)\.([\w$]+)(?::\d+)?(?:\s|$)")
+# "[ERROR]   FooTest.bar:12 expected...", also with helper frames when the failure is
+# inside a method the test calls: "FooTest.bar:43->names:38 » IllegalArgument -2".
+_CONSOLE_TEST = re.compile(r"^\[ERROR\]\s{2,}(?:Run \d+: )?([\w$.]+)\.([\w$]+)(?::\d+)?(?:->[\w$.]+(?::\d+)?)*(?:\s|$)")
 _COMPILE = re.compile(r"^\[ERROR\] \S*?([\w$]+\.java):\[\d+,\d+\] (.+)$")
 _COORDS = r"([\w.\-]+(?::[\w.\-]+){2,})"   # group:artifact[:type]:version
 # Maven words a missing artifact differently depending on version and on whether the

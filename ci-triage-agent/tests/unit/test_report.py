@@ -110,7 +110,7 @@ def test_fixed_repair_shows_the_verified_patch():
 
 def test_label_and_cost_are_shown_when_present():
     _, body = format_rca_email(_state(repair_result=repair(labels=["test-expectation-changed"], cost_usd=0.04)))
-    assert "Labels:    test-expectation-changed" in body and ", $0.04" in body
+    assert "Labels:    test-expectation-changed (a test's expected value changed" in body and ", $0.04" in body
 
 
 def test_not_fixed_lists_attempts_and_proposes_nothing():

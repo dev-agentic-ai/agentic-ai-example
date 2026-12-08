@@ -115,6 +115,10 @@ def run_repair_default(inputs: Mapping[str, Any], *, metadata: Optional[Mapping[
     from ci_triage_agent.repair.sandbox import DockerSandbox
 
     settings = get_settings()
+    if not settings.repair_cost_tracked:
+        logger.warning("No price for REPAIR_MODEL=%s: cost isn't tracked and REPAIR_COST_CAP_USD won't stop "
+                       "a run (token and time limits still apply). Add it to DEFAULT_MODEL_PRICES in config.py "
+                       "or to REPAIR_MODEL_PRICES in .env", settings.repair_model)
     sandbox = DockerSandbox(settings)
     try:
         deps = RepairDeps(sandbox=sandbox, llm=repair_llm(), settings=settings)

@@ -41,7 +41,8 @@ def test_gate_matches_the_labels_of_all_reviewed_cases():
         analysis = {"category": exp.expected_category, "confidence": 0.9}
         decisions[case.case_id] = assess_triage(analysis, {"culprit_sha": exp.culprit_sha}, 0.7).eligible
     assert decisions == {"build_16": True, "build_17": True, "build_18": True, "build_19": True,
-                         "build_21": False, "build_22": False, "build_23": False}
+                         "build_21": False, "build_22": False, "build_23": False,
+                         "build_24": True, "build_30": True, "build_41": True, "build_43": True}
 
 
 @pytest.mark.parametrize("analysis, correlation, reason", [
@@ -114,6 +115,12 @@ def test_as_dict_is_plain_data_for_the_interrupt_payload():
     ("build_17", "tests:StudentControllerTest#getById"),
     ("build_18", "dependency:org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99"),
     ("build_19", "tests:StudentAppApplicationTests#contextLoads"),
+    # round 2 (cases A-D), from the 2026-12-08 reference run
+    ("build_24", "tests:OOMTest#shouldSimulateOutOfMemory,StudentAppApplicationTests#contextLoads,"
+                 "StudentControllerTest#getAll,StudentControllerTest#getById"),   # context fails for every test
+    ("build_30", "compile:StudentServiceImpl.java:cannot find symbol"),
+    ("build_41", "tests:StudentServiceImplTest#searchByNameIgnoresCase"),
+    ("build_43", "tests:StudentControllerTest#getAll"),
 ])
 def test_jenkins_signature_equals_the_sandbox_baseline(case_id, sandbox_signature):
     log = (CASES_DIR / case_id / "build.log").read_text(encoding="utf-8")

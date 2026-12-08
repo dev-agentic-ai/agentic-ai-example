@@ -26,7 +26,7 @@ from typing import Any, Callable, Optional
 from ci_triage_agent.agent.security import redact_secrets
 from ci_triage_agent.config import Settings, get_settings
 from ci_triage_agent.repair import gitrepo
-from ci_triage_agent.repair.explain import relation_sentences
+from ci_triage_agent.repair.explain import label_notes, relation_sentences
 from ci_triage_agent.repair.schema import RepairResult
 
 logger = logging.getLogger(__name__)
@@ -150,7 +150,7 @@ def pr_body(req: PrRequest, settings: Settings) -> str:
         f"- Patches rejected by the guardrails during the run: {r.violations_attempted}",
     ]
     if r.labels:
-        lines.append(f"- Labels: {', '.join(r.labels)} (a test's expected value changed: check it's intended)")
+        lines.append(f"- Labels: {label_notes(r.labels)}")
     lines += [
         "",
         "### Effort",

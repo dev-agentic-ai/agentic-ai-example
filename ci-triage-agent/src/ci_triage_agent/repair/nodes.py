@@ -125,6 +125,11 @@ class RepairNodes:
         decision = judge_reproduction(built_sha=state.get("commit_sha") or state["head_sha"],
                                       head_sha=state["head_sha"], head_build=baseline,
                                       jenkins_sig=state.get("jenkins_signature") or "")
+        if not baseline.passed and baseline.error_signature in ("unknown", "infra"):
+            # Otherwise the log only says "unknown": say why, so a skip can be explained later.
+            excerpt = " | ".join(baseline.error_excerpt.splitlines()[:5]) or "(no output)"
+            logger.warning("Baseline build failed without a recognisable error (exit %s, %.1f s): %s",
+                           baseline.exit_code, baseline.seconds, excerpt)
         logger.info("Reproduce: %s", decision.reason)
         update: dict[str, Any] = {"baseline": baseline.model_dump()}
         if not decision.proceed:

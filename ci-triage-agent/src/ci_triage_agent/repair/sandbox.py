@@ -16,6 +16,9 @@ How one build runs::
   internet access. Only builds of human-written code (baseline, cache warm-up)
   and ``prefetch`` (download only, after a pom.xml change) go online.
 - The container gets no environment variables, so no secrets.
+- Least privilege: all Linux capabilities dropped, read-only root filesystem
+  (Maven writes only to tmpfs mounts, the Maven cache volume and /reports),
+  no privilege escalation, memory/CPU/process limits.
 - The Maven cache is a named Docker volume shared between runs.
 """
 
@@ -87,10 +90,14 @@ Runner = Callable[..., subprocess.CompletedProcess]
 
 
 def maven_script(goals: Sequence[str], online: bool) -> str:
-    """Shell run inside the container. Always copies reports out, keeps Maven's exit code."""
+    """Shell run inside the container. Always copies reports out, keeps Maven's exit code.
+
+    /work is a tmpfs (see ``docker_command``). ``cp -a`` would try to keep the
+    files' owner, which needs CAP_CHOWN; the container has no capabilities.
+    """
     mvn = ["mvn", "-B", "-ntp", "-Dstyle.color=never", *([] if online else ["-o"]), *goals]
     return (
-        "mkdir -p /work && cp -a /src/. /work/ && cd /work && "
+        "cp -r --preserve=mode,timestamps /src/. /work/ && cd /work && "
         f"{' '.join(shlex.quote(a) for a in mvn)}; rc=$?; "
         "cp -r target/surefire-reports/. /reports/ 2>/dev/null; exit $rc"
     )
@@ -105,6 +112,10 @@ def docker_command(*, workdir: str, reports_dir: str, name: str, online: bool,
         "--cpus", settings.sandbox_cpus,
         "--pids-limit", "1024",
         "--security-opt", "no-new-privileges",
+        "--cap-drop", "ALL",
+        "--read-only",
+        "--tmpfs", f"/work:rw,exec,size={settings.sandbox_work_tmpfs}",
+        "--tmpfs", f"/tmp:rw,exec,size={settings.sandbox_tmp_tmpfs}",
         "-v", f"{workdir}:/src:ro",
         "-v", f"{reports_dir}:/reports",
         "-v", f"{settings.sandbox_m2_volume}:/root/.m2",
@@ -129,10 +140,27 @@ class DockerSandbox:
 
     # --- git side (host) ---
     def prepare(self, repo: str, ref: str) -> str:
-        mirror = gitrepo.mirror_path(repo, self.settings.repo_mirror_dir)
+        mirror = self._fresh_mirror(repo)
         return str(gitrepo.clone(mirror, ref, root=self.settings.sandbox_root,
                                  author_name=self.settings.repair_git_author_name,
                                  author_email=self.settings.repair_git_author_email))
+
+    def _fresh_mirror(self, repo: str) -> Path:
+        """Update the local mirror before cloning from it (REPAIR_MIRROR_SYNC).
+
+        A real failure is a commit pushed after the last update, and a stale
+        branch head would test old code ("already fixed" by mistake). This
+        fetches git history only: no code is built or run, so the rule that
+        patched code never runs online still holds. If the fetch fails
+        (offline, GitHub down), carry on with the mirror as it is: a commit
+        that's really missing then fails with a clear error.
+        """
+        if self.settings.repair_mirror_sync:
+            try:
+                gitrepo.sync_mirror(repo, self.settings.repo_mirror_dir, token=self.settings.github_token)
+            except SandboxError as exc:
+                logger.warning("Couldn't update the mirror of %s, using it as it is: %s", repo, exc)
+        return gitrepo.mirror_path(repo, self.settings.repo_mirror_dir)
 
     def head(self, workdir: str) -> str:
         return gitrepo.head(Path(workdir))

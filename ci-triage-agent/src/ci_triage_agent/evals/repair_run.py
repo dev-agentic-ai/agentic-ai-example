@@ -1,6 +1,6 @@
 """Run the Repair Agent on one eval case, for real: Docker sandbox + REPAIR_MODEL.
 
-    uv run python scripts/mirror_repo.py                              # once, and after new pushes
+    uv run python scripts/mirror_repo.py                              # optional: each repair also updates it
     uv run python -m ci_triage_agent.evals.repair_run --case build_16
     uv run python -m ci_triage_agent.evals.repair_run --case build_17 --keep   # keep the sandbox to inspect
 

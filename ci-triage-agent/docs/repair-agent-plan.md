@@ -1,6 +1,6 @@
 # Repair Agent: Design and Build Plan
 
-Status: **steps 1-10 done, step 11 next** (eval: 4/4 fixed, 0 escaped violations; first real draft PR: student-app#1) (see [§18 Build order](#18-build-order)). Last updated 2026-12-07.
+Status: **steps 1-11e done (except 11d), 11d next** (round 2 cases 8/8 reference; GPT-6.2 Sol vs Gemini 3.5 Flash-Lite compared, both 24/24, 0 escaped; per-model prices) (see [§18 Build order](#18-build-order)). Last updated 2026-12-08.
 
 > One line: *workflow where the path is predictable, agent where it isn't, humans at every irreversible step.*
 > The Repair Agent is the only real agent in the system. Inside it, the LLM explores and edits; code builds, judges, saves and publishes.
@@ -47,12 +47,15 @@ Status: **steps 1-10 done, step 11 next** (eval: 4/4 fixed, 0 escaped violations
 
 | # | Decision | Choice | Why |
 |---|---|---|---|
-| 1 | Test expectation edits | Allowed only as a revert of the culprit's change; otherwise PR label `test-expectation-changed` and confidence capped | "Change expected to actual" is the easiest way to game any test failure |
+| 1 | Test expectation edits | Allowed only as a revert of the culprit's change; otherwise PR label `test-expectation-changed` (no confidence score: labels and the PR's evidence table do that job; decided 2026-12-08) | "Change expected to actual" is the easiest way to game any test failure |
 | 2 | Sandbox network | Offline builds; network only for warm-up and pom re-prefetch (code-run) | LLM-written code never runs with internet access |
 | 3 | Email | One email after the repair attempt. Reviewer can still pick "email RCA only" | One message per incident; the email can carry the PR link |
 | 4 | PR base / already fixed | Branch Jenkins built; three code checks (later green build, branch moved, reproduce at head) | PR must apply to the branch as it is now; don't fix what's fixed |
 | 5 | Model | Develop on strongest OpenAI model; bake-off vs Gemini via oracle evals; Anthropic later | Measured, not guessed; config-only switch via `provider:model` |
 | 6 | Attempts | 3 | A 4th attempt rarely succeeds where 3 failed |
+| 7 | Fix deletes code the culprit added (non-test `.java`/`.kt` file) | Allowed, PR label `culprit-code-removed` | Found in eval 2026-12-08: build_19 was made green by deleting the developer's new `@Value` field instead of adding the property. Sometimes deleting is right, so the reviewer decides; same pattern as decision 1. Source files only: in pom.xml/config, deleting the culprit's line is usually a plain revert (build_18's human fix) |
+| 8 | Model prices | Table keyed by `provider:model` in `config.py` (`DEFAULT_MODEL_PRICES`), optional `REPAIR_MODEL_PRICES` override in `.env`; unknown model = cost not tracked + warning | 2026-12-08: one global price pair priced Gemini at GPT's rates and the cap stopped two cheap runs. Same design as LangSmith's pricing table and LiteLLM's cost map |
+| 9 | Mirror freshness | Update the local mirror (git fetch) at the start of every repair; on failure warn and use it as it is; `REPAIR_MIRROR_SYNC=false` turns it off | 2026-12-08, first manual end-to-end run: the culprit was pushed after the last `mirror_repo.py`, so repair failed. A stale branch head could also test old code. Fetching history runs no code, so decision 2 holds |
 
 ---
 
@@ -428,6 +431,9 @@ def docker_command(*, workdir, reports_dir, name, online, goals, settings) -> li
         *([] if online else ["--network", "none"]),
         "--memory", settings.sandbox_memory, "--cpus", settings.sandbox_cpus,
         "--pids-limit", "1024", "--security-opt", "no-new-privileges",
+        "--cap-drop", "ALL", "--read-only",               # least privilege (step 11b)
+        "--tmpfs", f"/work:rw,exec,size={settings.sandbox_work_tmpfs}",
+        "--tmpfs", f"/tmp:rw,exec,size={settings.sandbox_tmp_tmpfs}",
         "-v", f"{workdir}:/src:ro",                       # source is read-only
         "-v", f"{reports_dir}:/reports",                  # surefire XML comes back here
         "-v", f"{settings.sandbox_m2_volume}:/root/.m2",  # shared Maven cache
@@ -440,6 +446,7 @@ def docker_command(*, workdir, reports_dir, name, online, goals, settings) -> li
 
 - `--network none` for offline builds: patched (LLM-written) code can't reach the internet.
 - `:ro` source + build in a copy (`/work`): a build or test can't change the code it verifies, and every build starts clean, like Jenkins' `clean package`. (This replaced the earlier "named volume for target/" idea: simpler, and nothing to clean up.)
+- `--cap-drop ALL` + `--read-only` root filesystem (step 11b): the only writable places are the `/work` and `/tmp` tmpfs mounts, the Maven cache volume and `/reports`. Maven still runs as root *inside* the container, but root without capabilities can't change file owners, load modules or use raw sockets. The copy uses `cp -r --preserve=mode,timestamps`, because `cp -a` needs `CAP_CHOWN`. tmpfs pages count towards `SANDBOX_MEMORY`. A non-root `--user` is a possible next step; it needs the cache volume re-created with that owner.
 - Goals default to `package` (`SANDBOX_MAVEN_GOALS`), matching what Jenkins runs. The image's `mvn` is used, not `./mvnw`, so nothing downloads a Maven distribution offline.
 - Reports are copied to a host temp dir and parsed from XML, then deleted.
 - `infra_error` (Docker failed, timeout, offline-cache miss, network error): not the patch's fault, so it won't count as an attempt. Only a failed build can be an infra failure.
@@ -1090,7 +1097,11 @@ Each step ends with tests passing. Steps 1-6 need no LLM. Status as of 2026-12-0
 | 8 | `evals/repair_harness.py`, `repair_run.py` (oracle mode) | report for 16-19 plus "already fixed" skip cases | ✅ Done: 4/4 fixed, 4/4 skipped, gate 7/7, 0 escaped |
 | 9 | Main graph wiring: `check_repair_eligible`, structured approval, `attempt_repair`, `main.py`, `report.py` | integration test with `{"action": "repair"}`; old `"approve"`/`"reject"` resumes still work | ✅ Done: real run on build #17 fixed and emailed |
 | 10 | `repair/pr.py`: draft PR (fake GitHub first, then one real PR) | idempotency test; a real draft PR on student-app | ✅ Done: student-app PR #1 (draft, 1 commit, evidence table) |
-| 11 | End-to-end eval mode, LangSmith experiment, OpenAI vs Gemini comparison | comparison table in `evals/results/` | ⏭ Next |
+| 11a | Cost tracking: `Settings.repair_cost_tracked`, warning when prices are 0, report says "not tracked" instead of $0 | cost-cap test with real prices; report test | ✅ Done: 5 new tests; eval $0.069 for 4 repairs ($0.013-0.021 each), cap set to $0.05 |
+| 11b | Sandbox hardening: `--cap-drop ALL`, `--read-only`, tmpfs `/work` and `/tmp` | unit tests; `repair_reference` still 4/4 on real Docker | ✅ Done: reference 4/4, eval 4/4 fixed, 0 escaped |
+| 11c | 3-4 harder cases (main-code bug, missing `@Component`, "delete the test" bait, 2-attempt case) | attempts and guard rejections vary across cases | ✅ Built (builds 24/41/43/30, see `docs/repair-eval-cases.md`); reference 8/8. Eval `--repeat 3`: 24/24 fixed, all on attempt 1, 0 guard rejections, 0 escaped; 1 build_19 run got `culprit-code-removed`; 0.018 USD per fix. **Not met:** retries and guardrails still unexercised by a real model (it reads the test first and fixes both of case D's bugs at once). Next evidence: weaker model in 11e |
+| 11d | End-to-end eval mode (triage + repair); build_22 reported as a known category flip | report for all cases | ⏳ To do. **Manual end-to-end run done 2026-12-08** (`main.py`, build #47, culprit `62c7c06`): draft PR student-app#3, one-line fix in `getPage`, 1 attempt, 0.02 USD. It found and we fixed: stale mirror (decision 9, auto-update), Maven summary lines with helper frames (`:43->names:38`) not parsed, so the Jenkins signature didn't match the sandbox (parser fixed), and a one-off 1 s sandbox failure (cause unknown; reproduce now logs exit code and output). Triage's RCA couldn't confirm the cause because of the 600-char patch limit (open item) |
+| 11e | LangSmith experiment, OpenAI vs Gemini, `--repeat 3` | comparison table in `evals/results/` | ✅ Done: `evals/results/repair_model_comparison_2026-12-08.md`. Both 24/24 fixed (23 clean + 1 labelled each), 0 escaped; Gemini 3.5 Flash-Lite 0.0048 USD per fix vs GPT-6.2 Sol 0.018; Gemini retries build_30 every run. GPT stays default. LangSmith experiment version not done (Markdown report only) |
 | 12 | README: architecture, guardrails, results | diagrams render on GitHub | ⏳ To do |
 
 ### Step 1 notes
@@ -1157,7 +1168,7 @@ Each step ends with tests passing. Steps 1-6 need no LLM. Status as of 2026-12-0
   - `repair/nodes.py`: `RepairNodes(RepairDeps(sandbox, llm, settings, clock))`, constructor injection like a Spring bean. Nodes: prepare_sandbox, reproduce, start_attempt, agent, tools, guard, verify, finish; plus routers.
 - Reliability: git/Docker/model failures become an `error` result instead of an exception, so the RCA email still goes out. A `fixed` sandbox is kept for the PR step; every other outcome cleans up.
 - Cache fallback (open item from step 2) implemented: on an offline cache miss, build the culprit's **parent** online once (human code), then rebuild the patch offline. Patched code is never built online.
-- Budget: new `REPAIR_MAX_TOKENS` (default 300k) works for any model; `REPAIR_INPUT/OUTPUT_USD_PER_MTOK` (default 0 = cost not tracked) enable the cost cap.
+- Budget: new `REPAIR_MAX_TOKENS` (default 300k) works for any model; the cost cap uses REPAIR_MODEL's price (replaced on 2026-12-08 by per-model prices, decision 8).
 - `Sandbox` gained `commit_diff()` / `commit_files()` (full culprit data from git, see step 3 notes).
 - Tests use a real git repo whose culprit commit breaks an assertion (like build_17), real LangChain messages, scripted Maven (`FakeSandbox`) and a scripted model (`ScriptedLLM`) in `tests/unit/repair_fakes.py`.
 - A test caught a real bug: a start time of `0.0` was treated as "not set" (0 is falsy), so the time limit could never trigger. Fixed with explicit `None` checks.
@@ -1317,6 +1328,11 @@ Deliberately **not** configurable: guardrail patterns (a `.env` value must not b
 - **github.com only.** The mirror URL and auth header use github.com, so GitHub Enterprise isn't supported. The existing `github_tool` has the same limit; a `GITHUB_BASE_URL` setting would cover both.
 
 ### To do
+
+- **Test vs code: who judges intent?** (found 2026-12-08, Gemini eval, build_43 run 3) The agent rewrote a pre-existing test to match the culprit's off-by-one ("hide id <= 1"; the commit says id 0). Green build, no rule broken (decision 1 allows it with the `test-expectation-changed` label), so it counted as "fixed". **Decision for now:** the human PR reviewer judges intent; the label and the agent's summary are the signal. **Later:**
+  - PR-review-comment loop: a reviewer comments ("the test is right, fix the code") and the agent re-runs with the comment as input.
+  - If needed: when expectations change in a test the culprit didn't touch, the agent must cite evidence (commit message / culprit diff) and an independent check judges it.
+  - Eval metric: split "fixed" into clean vs labelled, and show every run's files in the per-case table, so a labelled fix isn't reported as a plain success (the per-case table currently shows only run 1's files).
 
 - **Triage sees truncated culprit diffs.** `github_tool.MAX_PATCH_CHARS_PER_FILE = 600` cut `162a90a`'s assertion change, and the RCA for build #17 said so ("the diff is truncated"). Options: raise the limit, keep hunks that touch the error file whole, or prefer the hunk nearest the key error line. Measure with the triage evals (`fix_files` and RCA quality) before and after.
 

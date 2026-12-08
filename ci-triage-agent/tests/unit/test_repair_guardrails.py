@@ -5,7 +5,10 @@ from pathlib import Path
 
 import pytest
 
+from ci_triage_agent.repair import guardrails
+from ci_triage_agent.repair.explain import LABEL_NOTES, label_notes
 from ci_triage_agent.repair.guardrails import (
+    LABEL_CULPRIT_CODE_REMOVED,
     LABEL_TEST_EXPECTATION,
     GuardContext,
     changed_paths,
@@ -185,6 +188,43 @@ def test_any_other_expectation_change_is_labelled_not_blocked():
 
 def test_expectation_change_without_culprit_diff_is_labelled():
     assert check_diff(file_diff(TEST, [NEW], [OLD]), ctx()).labels == [LABEL_TEST_EXPECTATION]
+
+
+# ---------- decision 7: deleting code the culprit added ----------
+
+CONTROLLER = "src/main/java/com/acme/StudentController.java"
+VALUE_FIELD = ['    @Value("${test-key}")', "    private String testKey;", '    System.out.println("key=" + testKey);']
+
+
+def test_deleting_the_culprits_new_code_is_labelled_not_blocked():
+    culprit = file_diff(CONTROLLER, added=VALUE_FIELD)                    # culprit adds a field + debug print
+    result = check_diff(file_diff(CONTROLLER, removed=VALUE_FIELD), ctx(CONTROLLER, culprit_diff=culprit))
+    assert result.ok and result.labels == [LABEL_CULPRIT_CODE_REMOVED]   # build_19, one eval run
+
+
+def test_changing_a_culprit_line_is_an_edit_not_a_removal():
+    culprit = file_diff(CONTROLLER, added=["    int limit = 10;"])
+    fix = file_diff(CONTROLLER, removed=["    int limit = 10;"], added=["    int limit = 100;"])
+    assert check_diff(fix, ctx(CONTROLLER, culprit_diff=culprit)).labels == []
+
+
+def test_deleting_the_culprits_line_in_pom_or_config_is_a_plain_revert():
+    pom = file_diff("pom.xml", added=["            <version>99.99.99</version>"])            # build_18's culprit
+    fix = file_diff("pom.xml", removed=["            <version>99.99.99</version>"])        # its human fix
+    assert check_diff(fix, ctx("pom.xml", culprit_diff=pom)).labels == []
+
+
+def test_deleting_code_the_culprit_did_not_add_is_not_this_label():
+    culprit = file_diff(CONTROLLER, added=VALUE_FIELD)
+    fix = file_diff(CONTROLLER, removed=["    private final Clock clock;", "    // old"])
+    assert check_diff(fix, ctx(CONTROLLER, culprit_diff=culprit)).labels == []
+    assert check_diff(file_diff(CONTROLLER, removed=VALUE_FIELD), ctx(CONTROLLER)).labels == []  # no culprit diff
+
+
+def test_every_label_has_a_reviewer_note():
+    labels = {v for k, v in vars(guardrails).items() if k.startswith("LABEL_")}
+    assert labels == set(LABEL_NOTES)
+    assert label_notes([LABEL_CULPRIT_CODE_REMOVED]).startswith("culprit-code-removed (the fix deletes code")
 
 
 # ---------- the real human fixes must pass (the guard isn't too strict) ----------

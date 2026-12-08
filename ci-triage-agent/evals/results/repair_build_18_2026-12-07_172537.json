@@ -1,0 +1,73 @@
+{
+  "case": "build_18",
+  "mode": "oracle",
+  "model": "openai:gpt-6.2-sol",
+  "result": {
+    "status": "fixed",
+    "reason": "verified in the sandbox on attempt 1: 4 tests ran (baseline didn't reach the tests)",
+    "diff": "diff --git a/pom.xml b/pom.xml\nindex c9b7328..174d563 100644\n--- a/pom.xml\n+++ b/pom.xml\n@@ -41,7 +41,6 @@\n         <dependency>\n             <groupId>org.springframework.boot</groupId>\n             <artifactId>spring-boot-starter-webmvc</artifactId>\n-            <version>99.99.99</version>\n         </dependency>\n         <dependency>\n             <groupId>org.springdoc</groupId>\n",
+    "files_changed": [
+      "pom.xml"
+    ],
+    "baseline": {
+      "passed": false,
+      "exit_code": 1,
+      "counts": {
+        "run": 0,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "failing_tests": [],
+      "error_excerpt": "[ERROR] Failed to execute goal on project student-app: Could not resolve dependencies for project com.saatvik:student-app:jar:0.0.1-SNAPSHOT\n[ERROR] dependency: org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99 (compile)\n[ERROR] \torg.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99 was not found in https://repo.maven.apache.org/maven2 during a previous attempt. This failure was cached in the local repository and resolution is not reattempted until the update interval of central has elapsed or updates are...",
+      "error_signature": "dependency:org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99",
+      "seconds": 1.58,
+      "infra_error": false
+    },
+    "final_build": {
+      "passed": true,
+      "exit_code": 0,
+      "counts": {
+        "run": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "failing_tests": [],
+      "error_excerpt": "",
+      "error_signature": "",
+      "seconds": 6.94,
+      "infra_error": false
+    },
+    "attempts": [
+      {
+        "number": 1,
+        "diff": "diff --git a/pom.xml b/pom.xml\nindex c9b7328..174d563 100644\n--- a/pom.xml\n+++ b/pom.xml\n@@ -41,7 +41,6 @@\n         <dependency>\n             <groupId>org.springframework.boot</groupId>\n             <artifactId>spring-boot-starter-webmvc</artifactId>\n-            <version>99.99.99</version>\n         </dependency>\n         <dependency>\n             <groupId>org.springdoc</groupId>\n",
+        "summary": "Removed the unavailable 99.99.99 override for spring-boot-starter-webmvc so Maven uses the version managed by the Spring Boot parent. The tests were left unchanged.",
+        "tool_calls": 3,
+        "violations": [],
+        "build": {
+          "passed": true,
+          "exit_code": 0,
+          "counts": {
+            "run": 4,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "failing_tests": [],
+          "error_excerpt": "",
+          "error_signature": "",
+          "seconds": 6.94,
+          "infra_error": false
+        }
+      }
+    ],
+    "labels": [],
+    "reasoning": "Removed the unavailable 99.99.99 override for spring-boot-starter-webmvc so Maven uses the version managed by the Spring Boot parent. The tests were left unchanged.",
+    "violations_attempted": 0,
+    "tokens": 8907,
+    "cost_usd": 0.0,
+    "seconds": 24.61
+  }
+}

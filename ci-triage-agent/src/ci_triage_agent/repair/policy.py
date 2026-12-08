@@ -43,11 +43,18 @@ def allowed_paths_for(culprit_files: Iterable[str], repo_files: Iterable[str]) -
 # Budget
 # --------------------------------------------------------------------------
 def token_cost(usage: Optional[Mapping[str, Any]], settings: Settings) -> tuple[int, float]:
-    """(tokens, USD) for one model call, from LangChain's ``usage_metadata``."""
+    """(tokens, USD) for one model call, from LangChain's ``usage_metadata``.
+
+    Priced with REPAIR_MODEL's own price (``Settings.repair_price``); 0 USD when
+    the model has no known price.
+    """
     usage = usage or {}
     tokens_in = int(usage.get("input_tokens") or 0)
     tokens_out = int(usage.get("output_tokens") or 0)
-    usd = (tokens_in * settings.repair_input_usd_per_mtok + tokens_out * settings.repair_output_usd_per_mtok) / 1e6
+    price = settings.repair_price
+    if price is None:
+        return tokens_in + tokens_out, 0.0
+    usd = (tokens_in * price.input_usd_per_mtok + tokens_out * price.output_usd_per_mtok) / 1e6
     return tokens_in + tokens_out, usd
 
 

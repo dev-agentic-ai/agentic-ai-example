@@ -1,6 +1,6 @@
 """Run the Repair Agent eval suite (oracle mode) from the command line.
 
-    uv run python scripts/mirror_repo.py                          # once, and after new pushes
+    uv run python scripts/mirror_repo.py                          # optional: each repair also updates it
     uv run python -m ci_triage_agent.evals.repair_eval            # all repairable cases + already-fixed checks
     uv run python -m ci_triage_agent.evals.repair_eval --repeat 3 # run-to-run variance
     uv run python -m ci_triage_agent.evals.repair_eval --case build_19 --no-already-fixed
@@ -61,7 +61,8 @@ def main(argv=None) -> int:
     print(f"Repair eval with {settings.repair_model} (oracle mode)\n")
     results = run_repair_eval(cases, run, settings, repeat=args.repeat, already_fixed=not args.no_already_fixed)
     gate = gate_results(cases, settings.repair_min_confidence)
-    report = write_report(results, gate, args.out, settings.repair_model)
+    report = write_report(results, gate, args.out, settings.repair_model,
+                          cost_tracked=settings.repair_cost_tracked)
     s = summarize(results, gate)
 
     def fmt(m):
