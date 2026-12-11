@@ -22,6 +22,15 @@ _DUMMY_ENV = {
 }
 os.environ.update(_DUMMY_ENV)
 
+# Don't read the developer's .env in tests: a real token or a changed limit
+# (e.g. GITHUB_PR_TOKEN, REPAIR_ENABLED=false) must not change test results.
+# Tests that need a value set it with monkeypatch.setenv. Live evals
+# (RUN_EVALS=1, tests/evals) do need the real API keys and models from .env.
+if os.environ.get("RUN_EVALS") != "1":
+    from ci_triage_agent.config import Settings
+
+    Settings.model_config["env_file"] = None
+
 
 @pytest.fixture(autouse=True)
 def _fresh_settings():

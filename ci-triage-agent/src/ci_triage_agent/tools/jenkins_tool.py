@@ -1,7 +1,8 @@
 import logging
-from dataclasses import dataclass
-from typing import Optional
 import re
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from typing import Iterator, Optional
 
 import jenkins
 from requests.exceptions import RequestException
@@ -12,6 +13,7 @@ from ci_triage_agent.errors import JenkinsError
 logger = logging.getLogger(__name__)
 
 DEFAULT_MAX_LINES = 200
+MAX_BUILDS_TO_SCAN = 20  # later_green_build looks at most this many newer builds
 CHARS_PER_LINE_BUDGET = 120  # 200 lines -> 12,000 chars, the previous fixed limit
 
 _NOISE = re.compile(r"^(Progress \(\d+\):|Download(ing|ed) from )")
@@ -26,6 +28,10 @@ class JenkinsBuild:
     log: str
     log_truncated: bool
     commit_sha: Optional[str] = None  # commit Jenkins checked out and built; None if not recorded
+    branch: Optional[str] = None  # branch Jenkins built, e.g. "main" or "eval/compile-02"; None if not recorded
+    # The whole console (noise dropped, NOT truncated), for the error signature the repair
+    # compares with its sandbox. Never put into the graph state or sent to an LLM.
+    full_log: str = field(default="", repr=False)
 
 
 def _built_sha(build_info: dict) -> Optional[str]:
@@ -42,6 +48,54 @@ def _built_sha(build_info: dict) -> Optional[str]:
         if sha:
             return sha
     return None
+
+
+def _built_branch(build_info: dict) -> Optional[str]:
+    """Branch of the commit Jenkins built, from the same BuildData action as ``_built_sha``.
+
+    The git plugin records it as a remote ref (``refs/remotes/origin/eval/compile-02``);
+    this returns the plain branch name (``eval/compile-02``).
+    """
+    for action in build_info.get("actions") or []:
+        if not isinstance(action, dict):
+            continue
+        revision = action.get("lastBuiltRevision") or {}
+        if not revision.get("SHA1"):
+            continue
+        branches = revision.get("branch") or []
+        name = branches[0].get("name") if branches and isinstance(branches[0], dict) else None
+        return _short_branch(name) if name else None
+    return None
+
+
+def _short_branch(name: str) -> str:
+    for prefix in ("refs/remotes/origin/", "refs/heads/", "origin/"):
+        if name.startswith(prefix):
+            return name[len(prefix):]
+    return name
+
+
+def _server() -> jenkins.Jenkins:
+    settings = get_settings()
+    return jenkins.Jenkins(
+        settings.jenkins_url,
+        username=settings.jenkins_user,
+        password=settings.jenkins_api_token,
+        timeout=settings.jenkins_timeout,
+    )
+
+
+@contextmanager
+def _jenkins_errors(not_found: str) -> Iterator[None]:
+    """Turn python-jenkins and network errors into JenkinsError."""
+    try:
+        yield
+    except jenkins.NotFoundException as exc:
+        raise JenkinsError(not_found) from exc
+    except jenkins.JenkinsException as exc:
+        raise JenkinsError(f"Jenkins API error: {exc}") from exc
+    except RequestException as exc:
+        raise JenkinsError(f"Could not reach Jenkins server: {exc}") from exc
 
 
 def _drop_noise(raw_log: str) -> str:
@@ -80,14 +134,8 @@ def get_jenkins_logs(
     If ``build_number`` is omitted the latest build is used.
     Raises ``JenkinsError`` on any failure.
     """
-    settings = get_settings()
-    try:
-        server = jenkins.Jenkins(
-            settings.jenkins_url,
-            username=settings.jenkins_user,
-            password=settings.jenkins_api_token,
-            timeout=settings.jenkins_timeout,
-        )
+    with _jenkins_errors(f"Job '{job_name}' (build: {build_number or 'latest'}) was not found."):
+        server = _server()
 
         target_build = build_number
         if target_build is None:
@@ -99,15 +147,6 @@ def get_jenkins_logs(
         build_info = server.get_build_info(job_name, target_build)
         raw_console = server.get_build_console_output(job_name, target_build)
 
-    except jenkins.NotFoundException as exc:
-        raise JenkinsError(
-            f"Job '{job_name}' (build: {build_number or 'latest'}) was not found."
-        ) from exc
-    except jenkins.JenkinsException as exc:
-        raise JenkinsError(f"Jenkins API error: {exc}") from exc
-    except RequestException as exc:
-        raise JenkinsError(f"Could not reach Jenkins server: {exc}") from exc
-
     raw_console_filter = _drop_noise(raw_log=raw_console)
     log, truncated = _truncate_log(raw_console_filter, max_lines)
     return JenkinsBuild(
@@ -118,4 +157,31 @@ def get_jenkins_logs(
         log=log,
         log_truncated=truncated,
         commit_sha=_built_sha(build_info),
+        branch=_built_branch(build_info),
+        full_log=raw_console_filter,
     )
+
+
+def later_green_build(job_name: str, after_build: int, branch: Optional[str]) -> Optional[int]:
+    """Number of a SUCCESS build newer than ``after_build`` on the same branch, else None.
+
+    Used to skip a repair someone already made: if a later build of the same
+    branch passed, the failure is fixed. Builds of other branches don't count
+    (one job can build many branches, like Student-APP-CI's eval/* branches).
+    With ``branch`` unknown, any later green build counts: that errs towards
+    *not* repairing, the safe side. Scans at most MAX_BUILDS_TO_SCAN builds,
+    newest first. Raises ``JenkinsError`` on any failure.
+    """
+    with _jenkins_errors(f"Job '{job_name}' was not found."):
+        server = _server()
+        builds = server.get_job_info(job_name).get("builds") or []
+        newer = sorted((b["number"] for b in builds if isinstance(b, dict) and b.get("number", 0) > after_build),
+                       reverse=True)
+        for number in newer[:MAX_BUILDS_TO_SCAN]:
+            info = server.get_build_info(job_name, number)
+            if info.get("result") != "SUCCESS":
+                continue
+            if branch and _built_branch(info) != branch:
+                continue
+            return number
+    return None

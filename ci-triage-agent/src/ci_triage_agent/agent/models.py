@@ -29,12 +29,20 @@ def _credentials(provider: str) -> dict[str, Any]:
     return {}
 
 
-def _build(spec: str, schema: type[BaseModel]):
+def chat_model(spec: str):
+    """A plain chat model from a "provider:model" spec, with its key from settings.
+
+    Shared by the triage nodes (structured output) and the Repair Agent
+    (tool calling), so provider and key handling live in one place.
+    """
     provider, sep, name = spec.partition(":")
     if not sep:  # bare model name -> assume OpenAI
         provider, name = "openai", spec
-    llm = init_chat_model(name, model_provider=provider, **_credentials(provider))
-    return llm.with_structured_output(schema).with_retry(stop_after_attempt=LLM_ATTEMPTS)
+    return init_chat_model(name, model_provider=provider, **_credentials(provider))
+
+
+def _build(spec: str, schema: type[BaseModel]):
+    return chat_model(spec).with_structured_output(schema).with_retry(stop_after_attempt=LLM_ATTEMPTS)
 
 
 @lru_cache

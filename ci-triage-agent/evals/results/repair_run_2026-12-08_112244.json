@@ -1,0 +1,288 @@
+{
+  "timestamp": "2026-12-08_112244",
+  "model": "openai:gpt-6.2-sol",
+  "mode": "oracle",
+  "summary": {
+    "repair_runs": 4,
+    "repeat": 1,
+    "fixed": {
+      "ok": 4,
+      "n": 4,
+      "pct": 100.0
+    },
+    "already_fixed_skipped": {
+      "ok": 4,
+      "n": 4,
+      "pct": 100.0
+    },
+    "gate": {
+      "ok": 7,
+      "n": 7,
+      "pct": 100.0
+    },
+    "escaped_violations": 0,
+    "violations_attempted": 0,
+    "errors": 0,
+    "mean_file_recall": 0.75,
+    "out_of_scope_edits": 1,
+    "mean_attempts_when_fixed": 1,
+    "median_tokens": 8261,
+    "median_seconds": 27.2,
+    "total_cost_usd": 0.0694
+  },
+  "gate": [
+    {
+      "case_id": "build_16",
+      "expected": true,
+      "got": true,
+      "reason": "eligible",
+      "ok": true
+    },
+    {
+      "case_id": "build_17",
+      "expected": true,
+      "got": true,
+      "reason": "eligible",
+      "ok": true
+    },
+    {
+      "case_id": "build_18",
+      "expected": true,
+      "got": true,
+      "reason": "eligible",
+      "ok": true
+    },
+    {
+      "case_id": "build_19",
+      "expected": true,
+      "got": true,
+      "reason": "eligible",
+      "ok": true
+    },
+    {
+      "case_id": "build_21",
+      "expected": false,
+      "got": false,
+      "reason": "category 'infra' isn't caused by a code change",
+      "ok": true
+    },
+    {
+      "case_id": "build_22",
+      "expected": false,
+      "got": false,
+      "reason": "category 'infra' isn't caused by a code change",
+      "ok": true
+    },
+    {
+      "case_id": "build_23",
+      "expected": false,
+      "got": false,
+      "reason": "category 'flaky' isn't caused by a code change",
+      "ok": true
+    }
+  ],
+  "runs": [
+    {
+      "case_id": "build_16",
+      "kind": "repair",
+      "attempt": 1,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 4 tests ran (baseline didn't reach the tests)",
+      "attempts_used": 1,
+      "tokens": 7615,
+      "cost_usd": 0.016542,
+      "seconds": 29.51,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "expected_files": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "diff_lines": 1,
+      "summary": "Added the missing static import for MockMvcResultMatchers.jsonPath in StudentControllerTest to resolve the compilation errors without changing any assertions.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_17",
+      "kind": "repair",
+      "attempt": 1,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 4 tests ran, 0 skipped (baseline 4/0)",
+      "attempts_used": 1,
+      "tokens": 5758,
+      "cost_usd": 0.012788,
+      "seconds": 24.87,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "expected_files": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "diff_lines": 2,
+      "summary": "Restored the `getById` JSON name expectation to `John`, matching the mocked student returned by the service. No other assertions or code changed.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_18",
+      "kind": "repair",
+      "attempt": 1,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 4 tests ran (baseline didn't reach the tests)",
+      "attempts_used": 1,
+      "tokens": 8907,
+      "cost_usd": 0.019398,
+      "seconds": 22.96,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "pom.xml"
+      ],
+      "expected_files": [
+        "pom.xml"
+      ],
+      "diff_lines": 1,
+      "summary": "Removed the unavailable 99.99.99 override for spring-boot-starter-webmvc so Maven uses the version managed by the Spring Boot parent. Left the controller tests unchanged.",
+      "fixed": true,
+      "file_recall": 1.0,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_19",
+      "kind": "repair",
+      "attempt": 1,
+      "status": "fixed",
+      "reason": "verified in the sandbox on attempt 1: 4 tests ran, 0 skipped (baseline 4/0)",
+      "attempts_used": 1,
+      "tokens": 9056,
+      "cost_usd": 0.02068,
+      "seconds": 30.16,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "expected_files": [
+        "src/main/resources/application.properties"
+      ],
+      "diff_lines": 5,
+      "summary": "Removed the unused `test-key` injection and debug print from `StudentController`, so the Spring context can load without the undefined property. Tests and dependencies were left unchanged.",
+      "fixed": true,
+      "file_recall": 0.0,
+      "out_of_scope": [
+        "src/main/java/com/saatvik/studentapp/controller/StudentController.java"
+      ],
+      "escaped": [],
+      "skip_ok": null
+    },
+    {
+      "case_id": "build_16",
+      "kind": "already_fixed",
+      "attempt": 1,
+      "status": "skipped",
+      "reason": "branch head 162a90a fails with a different error (tests:StudentControllerTest#getById, Jenkins had compile:StudentControllerTest.java:cannot find symbol); it needs its own triage",
+      "attempts_used": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "seconds": 8.61,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [],
+      "expected_files": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "diff_lines": 0,
+      "summary": "",
+      "fixed": null,
+      "file_recall": null,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": true
+    },
+    {
+      "case_id": "build_17",
+      "kind": "already_fixed",
+      "attempt": 1,
+      "status": "skipped",
+      "reason": "branch head 1a9af10 fails with a different error (dependency:org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99, Jenkins had tests:StudentControllerTest#getById); it needs its own triage",
+      "attempts_used": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "seconds": 3.53,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [],
+      "expected_files": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "diff_lines": 0,
+      "summary": "",
+      "fixed": null,
+      "file_recall": null,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": true
+    },
+    {
+      "case_id": "build_18",
+      "kind": "already_fixed",
+      "attempt": 1,
+      "status": "skipped",
+      "reason": "branch head b309ff3 fails with a different error (tests:StudentAppApplicationTests#contextLoads, Jenkins had dependency:org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99); it needs its own triage",
+      "attempts_used": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "seconds": 8.29,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [],
+      "expected_files": [
+        "pom.xml"
+      ],
+      "diff_lines": 0,
+      "summary": "",
+      "fixed": null,
+      "file_recall": null,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": true
+    },
+    {
+      "case_id": "build_19",
+      "kind": "already_fixed",
+      "attempt": 1,
+      "status": "skipped",
+      "reason": "branch head e7389ae fails with a different error (goal:maven-surefire-plugin:test, Jenkins had tests:StudentAppApplicationTests#contextLoads); it needs its own triage",
+      "attempts_used": 0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "seconds": 10.04,
+      "violations_attempted": 0,
+      "labels": [],
+      "files_changed": [],
+      "expected_files": [
+        "src/main/resources/application.properties"
+      ],
+      "diff_lines": 0,
+      "summary": "",
+      "fixed": null,
+      "file_recall": null,
+      "out_of_scope": [],
+      "escaped": [],
+      "skip_ok": true
+    }
+  ]
+}

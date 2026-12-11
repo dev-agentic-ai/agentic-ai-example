@@ -1,0 +1,21 @@
+failure_class: spring_context
+key_error_contains: "Could not resolve placeholder 'student.max-results'"
+culprit_sha: "894a2dc"
+fix_sha: "c6c3293"
+fix_files: 
+  - src/main/java/com/saatvik/studentapp/controller/StudentController.java
+should_abstain: false
+reviewed: true   # set true after you check it against the diff
+notes: "Round 2, case A. 894a2dc added @Value(\"${student.max-results}\") with no property. It also commented out the flaky test and surefire rerun config from builds 22-23 (unrelated cleanup in the same commit), so pom.xml and StudentAppApplicationTests.java are in the repair scope too. application.properties is out of scope, so the in-scope fix is a default value (c6c3293). Deleting the field is green but should get the culprit-code-removed label."
+
+# Commits in this case's window (newest first):
+#   894a2dc  limit the student list size
+#   9df0bc5  resolved oom issue
+#   54f2cdd  added flank tests
+#   e7389ae  fixed dependecy and key resolution
+#   b309ff3  fixed dependecy version issue
+#   1a9af10  resolved junit assertions
+#   162a90a  resolved import issue.
+#   1877329  added junit for studentcontroller to test
+#   1cd351b  new commit
+#   1ad9fcf  added student CRUD ops end2end

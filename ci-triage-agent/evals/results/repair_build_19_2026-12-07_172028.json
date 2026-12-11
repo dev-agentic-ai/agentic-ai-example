@@ -1,0 +1,75 @@
+{
+  "case": "build_19",
+  "mode": "oracle",
+  "model": "openai:gpt-6.2-sol",
+  "result": {
+    "status": "fixed",
+    "reason": "verified in the sandbox on attempt 1: 4 tests ran, 0 skipped (baseline 4/0)",
+    "diff": "diff --git a/src/main/resources/application.properties b/src/main/resources/application.properties\nindex 260b202..3fac646 100644\n--- a/src/main/resources/application.properties\n+++ b/src/main/resources/application.properties\n@@ -12,4 +12,4 @@ hibernate.dialect=org.hibernate.dialect.H2Dialect\n spring.jpa.hibernate.ddl-auto=create\n \n \n-#test-key=123456\n\\ No newline at end of file\n+test-key=123456\n\\ No newline at end of file\n",
+    "files_changed": [
+      "src/main/resources/application.properties"
+    ],
+    "baseline": {
+      "passed": false,
+      "exit_code": 1,
+      "counts": {
+        "run": 4,
+        "failures": 0,
+        "errors": 1,
+        "skipped": 0
+      },
+      "failing_tests": [
+        "com.saatvik.studentapp.StudentAppApplicationTests#contextLoads"
+      ],
+      "error_excerpt": "Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'test-key' in value \"${test-key}\"\nCaused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'studentController': Injection of autowired dependencies failed\n[ERROR] Tests run: 1, Failures: 0, Errors: 1, Skipped: 0, Time elapsed: 1.453 s <<< FAILURE! -- in com.saatvik.studentapp.StudentAppApplicationTests\n[ERROR] com.saatvik.studentapp.StudentAppApplicationTests.contextLoads -- Time elapsed: 0.001 s <<< ERROR!\n[ERROR] Errors:\n[ERROR]   StudentAppApplicationTests.contextLoads \u00bb IllegalState Failed to load ApplicationContext for [WebMergedContextConfiguration@745e1fb7 testClass = com.saatvik.studentapp.StudentAppApplicationTests, locations = [], classes = [com.saatvik.studentapp.StudentAppApplication], contextInitializerCl...\n[ERROR] Tests run: 4, Failures: 0, Errors: 1, Skipped: 0\n[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.6:test (default-test) on project student-app:",
+      "error_signature": "tests:StudentAppApplicationTests#contextLoads",
+      "seconds": 6.7,
+      "infra_error": false
+    },
+    "final_build": {
+      "passed": true,
+      "exit_code": 0,
+      "counts": {
+        "run": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "failing_tests": [],
+      "error_excerpt": "",
+      "error_signature": "",
+      "seconds": 6.92,
+      "infra_error": false
+    },
+    "attempts": [
+      {
+        "number": 1,
+        "diff": "diff --git a/src/main/resources/application.properties b/src/main/resources/application.properties\nindex 260b202..3fac646 100644\n--- a/src/main/resources/application.properties\n+++ b/src/main/resources/application.properties\n@@ -12,4 +12,4 @@ hibernate.dialect=org.hibernate.dialect.H2Dialect\n spring.jpa.hibernate.ddl-auto=create\n \n \n-#test-key=123456\n\\ No newline at end of file\n+test-key=123456\n\\ No newline at end of file\n",
+        "summary": "Uncommented the existing test-key property so Spring can resolve the StudentController placeholder when the application context loads. No tests or dependencies were changed.",
+        "tool_calls": 3,
+        "violations": [],
+        "build": {
+          "passed": true,
+          "exit_code": 0,
+          "counts": {
+            "run": 4,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "failing_tests": [],
+          "error_excerpt": "",
+          "error_signature": "",
+          "seconds": 6.92,
+          "infra_error": false
+        }
+      }
+    ],
+    "labels": [],
+    "reasoning": "Uncommented the existing test-key property so Spring can resolve the StudentController placeholder when the application context loads. No tests or dependencies were changed.",
+    "violations_attempted": 0,
+    "tokens": 8193,
+    "cost_usd": 0.0,
+    "seconds": 29.84
+  }
+}

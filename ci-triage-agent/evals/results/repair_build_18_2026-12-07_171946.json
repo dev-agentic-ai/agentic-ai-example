@@ -1,0 +1,34 @@
+{
+  "case": "build_18",
+  "mode": "oracle",
+  "model": "openai:gpt-6.2-sol",
+  "result": {
+    "status": "skipped",
+    "reason": "the sandbox fails differently from Jenkins (sandbox dependency:com.saatvik:student-app:jar:0.0.1-SNAPSHOT, Jenkins dependency:org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99)",
+    "diff": "",
+    "files_changed": [],
+    "baseline": {
+      "passed": false,
+      "exit_code": 1,
+      "counts": {
+        "run": 0,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "failing_tests": [],
+      "error_excerpt": "[ERROR] Failed to execute goal on project student-app: Could not resolve dependencies for project com.saatvik:student-app:jar:0.0.1-SNAPSHOT\n[ERROR] dependency: org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99 (compile)\n[ERROR] \torg.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99 was not found in https://repo.maven.apache.org/maven2 during a previous attempt. This failure was cached in the local repository and resolution is not reattempted until the update interval of central has elapsed or updates are...",
+      "error_signature": "dependency:com.saatvik:student-app:jar:0.0.1-SNAPSHOT",
+      "seconds": 1.52,
+      "infra_error": false
+    },
+    "final_build": null,
+    "attempts": [],
+    "labels": [],
+    "reasoning": "",
+    "violations_attempted": 0,
+    "tokens": 0,
+    "cost_usd": 0.0,
+    "seconds": 3.68
+  }
+}

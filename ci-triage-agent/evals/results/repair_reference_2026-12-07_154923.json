@@ -1,0 +1,130 @@
+{
+  "seconds": 112.7,
+  "cases": [
+    {
+      "case": "build_16",
+      "built_sha": "1877329",
+      "fix_sha": "162a90a",
+      "fix_files": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "baseline": {
+        "passed": false,
+        "infra_error": false,
+        "signature": "compile:StudentControllerTest.java:cannot find symbol",
+        "tests_run": 0,
+        "failed": 0,
+        "seconds": 51.83,
+        "excerpt": "[ERROR] COMPILATION ERROR :\n[ERROR] src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java:[40,28] cannot find symbol\n[ERROR] src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java:[41,28] cannot find symbol\n[ERROR] src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java:[42,28] cannot find symbol\n[ERROR] src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java:[43,28] cannot find symbol\n[ERROR] src/test/java/com/saatvi"
+      },
+      "reproduces": true,
+      "with_fix": {
+        "passed": false,
+        "infra_error": false,
+        "signature": "tests:StudentControllerTest#getById",
+        "tests_run": 4,
+        "failed": 1,
+        "seconds": 6.36,
+        "excerpt": "[ERROR] Tests run: 2, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 1.686 s <<< FAILURE! -- in com.saatvik.studentapp.controller.StudentControllerTest\n[ERROR] com.saatvik.studentapp.controller.StudentControllerTest.getById -- Time elapsed: 0.015 s <<< FAILURE!\n[ERROR] Failures:\n[ERROR]   StudentControllerTest.getById:64 JSON path \"$.name\" expected:<Birudeo> but was:<John>\n[ERROR] Tests run: 4, Failures: 1, Errors: 0, Skipped: 0\n[ERROR] Failed to execute goal org.apache.maven.plugins:maven-su"
+      },
+      "real_fix_passes": false,
+      "ok": false
+    },
+    {
+      "case": "build_17",
+      "built_sha": "162a90a",
+      "fix_sha": "1a9af10",
+      "fix_files": [
+        "src/test/java/com/saatvik/studentapp/controller/StudentControllerTest.java"
+      ],
+      "baseline": {
+        "passed": false,
+        "infra_error": false,
+        "signature": "tests:StudentControllerTest#getById",
+        "tests_run": 4,
+        "failed": 1,
+        "seconds": 8.92,
+        "excerpt": "[ERROR] Tests run: 2, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 1.822 s <<< FAILURE! -- in com.saatvik.studentapp.controller.StudentControllerTest\n[ERROR] com.saatvik.studentapp.controller.StudentControllerTest.getById -- Time elapsed: 0.019 s <<< FAILURE!\n[ERROR] Failures:\n[ERROR]   StudentControllerTest.getById:64 JSON path \"$.name\" expected:<Birudeo> but was:<John>\n[ERROR] Tests run: 4, Failures: 1, Errors: 0, Skipped: 0\n[ERROR] Failed to execute goal org.apache.maven.plugins:maven-su"
+      },
+      "reproduces": true,
+      "with_fix": {
+        "passed": false,
+        "infra_error": true,
+        "signature": "infra",
+        "tests_run": 4,
+        "failed": 0,
+        "seconds": 6.55,
+        "excerpt": "[ERROR] Failed to execute goal org.apache.maven.plugins:maven-jar-plugin:3.5.1:jar (default-jar) on project student-app: Execution default-jar of goal org.apache.maven.plugins:maven-jar-plugin:3.5.1:jar failed: Plugin org.apache.maven.plugins:maven-jar-plugin:3.5.1 or one of its dependencies could n...\n[ERROR] \tCannot access central (https://repo.maven.apache.org/maven2) in offline mode and the artifact org.apache.maven.shared:file-management:jar:3.2.0 has not been downloaded from it before.\n[ER"
+      },
+      "real_fix_passes": false,
+      "ok": false
+    },
+    {
+      "case": "build_18",
+      "built_sha": "1a9af10",
+      "fix_sha": "b309ff3",
+      "fix_files": [
+        "pom.xml"
+      ],
+      "baseline": {
+        "passed": false,
+        "infra_error": false,
+        "signature": "dependency:org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99",
+        "tests_run": 0,
+        "failed": 0,
+        "seconds": 2.75,
+        "excerpt": "[ERROR] Failed to execute goal on project student-app: Could not resolve dependencies for project com.saatvik:student-app:jar:0.0.1-SNAPSHOT\n[ERROR] dependency: org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99 (compile)\n[ERROR] \tCould not find artifact org.springframework.boot:spring-boot-starter-webmvc:jar:99.99.99 in central (https://repo.maven.apache.org/maven2)"
+      },
+      "reproduces": true,
+      "prefetch": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 0,
+        "failed": 0,
+        "seconds": 15.25,
+        "excerpt": ""
+      },
+      "with_fix": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 4,
+        "failed": 0,
+        "seconds": 6.87,
+        "excerpt": ""
+      },
+      "real_fix_passes": true,
+      "ok": true
+    },
+    {
+      "case": "build_19",
+      "built_sha": "b309ff3",
+      "fix_sha": "e7389ae",
+      "fix_files": [
+        "src/main/resources/application.properties"
+      ],
+      "baseline": {
+        "passed": false,
+        "infra_error": false,
+        "signature": "tests:StudentAppApplicationTests#contextLoads",
+        "tests_run": 4,
+        "failed": 1,
+        "seconds": 6.22,
+        "excerpt": "Caused by: org.springframework.util.PlaceholderResolutionException: Could not resolve placeholder 'test-key' in value \"${test-key}\"\nCaused by: org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'studentController': Injection of autowired dependencies failed\n[ERROR] Tests run: 1, Failures: 0, Errors: 1, Skipped: 0, Time elapsed: 1.273 s <<< FAILURE! -- in com.saatvik.studentapp.StudentAppApplicationTests\n[ERROR] com.saatvik.studentapp.StudentAppApplicationTests"
+      },
+      "reproduces": true,
+      "with_fix": {
+        "passed": true,
+        "infra_error": false,
+        "signature": "",
+        "tests_run": 4,
+        "failed": 0,
+        "seconds": 7.08,
+        "excerpt": ""
+      },
+      "real_fix_passes": true,
+      "ok": true
+    }
+  ]
+}
